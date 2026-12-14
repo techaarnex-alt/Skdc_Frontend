@@ -1,0 +1,155 @@
+.doctors-container {
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.doctor-form.panel,
+.doctors-container .panel {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 18px rgba(15, 60, 58, 0.05) !important;
+  padding: 22px 26px !important;
+  margin-bottom: 24px !important;
+}
+
+.doctor-form > header,
+.doctor-directory-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.doctor-form > header h2,
+.doctor-directory-head h2 {
+  margin: 0 0 5px;
+}
+
+.doctor-form > header p,
+.doctor-directory-head p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.doctor-add-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.doctor-add-grid .wide {
+  grid-column: span 3;
+}
+
+.doctor-save-button {
+  margin-top: 16px !important;
+}
+
+.doctor-add-grid label small {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.directory-count {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f5f8fe;
+  color: #115e59;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.doctors-table {
+  min-width: 1390px;
+}
+
+.doctors-table th:nth-child(1) {
+  width: 18%;
+}
+
+.doctors-table th:nth-child(2) {
+  width: 16%;
+}
+
+.doctors-table th:nth-child(3) {
+  width: 13%;
+}
+
+.doctors-table th:nth-child(4) {
+  width: 26%;
+}
+
+.doctors-table th:nth-child(5) {
+  width: 16%;
+}
+
+.doctors-table td {
+  vertical-align: middle;
+}
+
+.doctors-table td > input {
+  width: 100%;
+  min-width: 110px;
+  padding: 8px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #334155;
+  font: inherit;
+  background: #fff;
+}
+
+.doctors-table td > input:focus {
+  border-color: #0f766e;
+  outline: 3px solid #e2e8f0;
+}
+
+.doctors-table td:first-child b {
+  display: block;
+  color: #134e4a;
+}
+
+.doctors-table td:first-child small {
+  display: block;
+  margin-top: 3px;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.percentage-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.percentage-field input {
+  width: 70px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.earnings-cell {
+  white-space: nowrap;
+}
+
+.earnings-cell b {
+  display: block;
+  color: #134e4a;
+  font-size: 13px;
+}
+
+.earnings-cell small {
+  color: #64748b;
+  font-size: 10px;
+}

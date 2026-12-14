@@ -1,0 +1,95 @@
+.patient-record-container {
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.patient-record {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media screen and (max-width: 900px) {
+  .patient-record-container {
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.patient-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 500px) {
+  .patient-record-container {
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.patient-record {
+    grid-template-columns: 1fr;
+  }
+}
+
+.patient-record>div {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f9fbff;
+}
+
+.patient-record span {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.patient-record b {
+  color: #134e4a;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.patient-record-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.edit-patient-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #042f2e;
+  color: #ffffff;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.edit-patient-circle-btn:hover {
+  background: #0f766e;
+  transform: translateY(-1px) scale(1.05);
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.38);
+}
+
+.edit-patient-circle-btn:active {
+  transform: translateY(0) scale(0.98);
+}

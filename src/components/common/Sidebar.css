@@ -1,0 +1,458 @@
+/* =========================================================
+   ENTERPRISE HEALTHCARE APPLICATION SHELL & SIDEBAR
+   Flexbox Architecture - Guaranteed Zero Content Disappearance
+   ========================================================= */
+
+.app-shell {
+  display: flex !important;
+  /* 100vw includes the browser's vertical scrollbar width, which creates
+     a small page-level horizontal overflow. */
+  width: 100% !important;
+  min-height: 100vh !important;
+  background: #f8fafc !important;
+  overflow-x: hidden !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+}
+
+/* Sidebar Track holds the layout reservation in Flexbox flow */
+.sidebar-track {
+  width: 250px !important;
+  flex-shrink: 0 !important;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  position: relative !important;
+  z-index: 40 !important;
+}
+
+.sidebar-track.is-collapsed {
+  width: 70px !important;
+}
+
+/* Sidebar Aside Container - Clean White Background */
+aside.sidebar-aside {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  height: 100vh !important;
+  width: 250px !important;
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+  box-shadow: 1px 0 3px rgba(15, 60, 58, 0.04) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  padding: 14px 10px 12px !important;
+  box-sizing: border-box !important;
+  z-index: 40 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease !important;
+}
+
+/* Collapsed Icon-Rail Mode (70px wide) */
+aside.sidebar-aside.is-collapsed {
+  width: 70px !important;
+  padding: 14px 8px 12px !important;
+}
+
+/* Header & Brand Area */
+.sidebar-header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 6px;
+}
+
+.brand-expanded-area {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.brand-collapsed-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.cell-cited-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.cell-cited-mark.compact b {
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.cell-cited-mark strong {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.logo-image {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logo-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Toggle Hamburger Button Inside Sidebar */
+.sidebar-toggle-btn,
+.sidebar-toggle-btn-collapsed {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  transform: none !important;
+}
+
+.sidebar-toggle-btn:hover,
+.sidebar-toggle-btn-collapsed:hover {
+  background: #f0fdfa !important;
+  color: #0d9488 !important;
+  border-color: #99f6e4 !important;
+  transform: none !important;
+}
+
+/* Prominent Blue Action Button (+) */
+.sidebar-quick-action {
+  padding: 0 2px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.sidebar-action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #0d9488 !important;
+  color: #ffffff !important;
+  border: none !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35) !important;
+  transform: none !important;
+}
+
+/* Circular in Collapsed Mode */
+.is-collapsed .sidebar-action-btn {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+}
+
+/* Full Pill in Expanded Mode */
+.is-expanded .sidebar-action-btn {
+  width: 100% !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  padding: 0 14px !important;
+  gap: 8px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+.sidebar-action-btn:hover {
+  background: #0f766e !important;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.45) !important;
+  transform: translateY(-1px) !important;
+}
+
+.action-plus-icon {
+  font-size: 20px;
+  stroke-width: 2.5;
+}
+
+.action-btn-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Navigation Links */
+.sidebar-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  flex: none !important;
+}
+
+.sidebar-nav-item {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #475569 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  border: none !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* Centered Icon in Collapsed Mode */
+.is-collapsed .sidebar-nav-item {
+  justify-content: center !important;
+  padding: 0 !important;
+  width: 44px !important;
+  height: 44px !important;
+  margin: 0 auto !important;
+  border-radius: 10px !important;
+}
+
+.sidebar-icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.sidebar-icon-wrapper svg,
+.sidebar-icon-wrapper .nav-icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+.sidebar-nav-label {
+  margin-left: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sidebar-nav-item:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+  transform: none !important;
+}
+
+/* Active Nav State */
+.sidebar-nav-item.active {
+  background: #f0fdfa !important;
+  color: #0f766e !important;
+  font-weight: 700 !important;
+}
+
+.is-collapsed .sidebar-nav-item.active {
+  background: #0d9488 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3) !important;
+}
+
+/* Footer / Logout */
+.sidebar-footer {
+  /* padding-top: 8px !important; */
+  border-top: 1px solid #f1f5f9 !important;
+  /* margin-top: 8px !important; */
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+.sidebar-nav-item.logout {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding: 0 10px !important;
+  width: 100% !important;
+  color: #dc2626 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.sidebar-nav-item.logout .sidebar-icon-wrapper {
+  color: #dc2626 !important;
+}
+
+.sidebar-nav-item.logout .sidebar-nav-label {
+  color: #dc2626 !important;
+}
+
+.is-collapsed .sidebar-footer {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+}
+
+.is-collapsed .sidebar-nav-item.logout {
+  justify-content: center !important;
+  padding: 0 !important;
+  width: 44px !important;
+  height: 44px !important;
+  margin: 0 auto !important;
+}
+
+.sidebar-nav-item.logout:hover {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+}
+
+.aarnex-credit {
+  margin: 6px 0 0;
+  width: 100%;
+  font-size: 9px;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 6px;
+}
+
+.aarnex-credit > span:first-child {
+  white-space: nowrap;
+}
+
+.aarnex-logo-frame {
+  display: block;
+  position: relative;
+  width: 100px;
+  height: 28px;
+  flex: 0 0 100px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #020617;
+}
+
+.aarnex-logo-frame img {
+  position: absolute;
+  top: -4px;
+  /* Centre the visible mark so both sides retain the same breathing room. */
+  left: -5px;
+  display: block;
+  width: 112px;
+  max-width: none;
+  height: auto;
+}
+
+/* =========================================================
+   MAIN WRAPPER & WORKSPACE CONTAINER
+   ========================================================= */
+
+.main-wrapper,
+.workspace {
+  flex: 1 !important;
+  min-width: 0 !important;
+  /* Critical: allows flex child to shrink properly */
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 100vh !important;
+  background: #f8fafc !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  overflow-x: hidden !important;
+}
+
+.workspace-main,
+.workspace-content {
+  flex: 1 !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+  padding: 24px 28px !important;
+  max-width: 1440px !important;
+  margin: 0 auto !important;
+}
+
+/* =========================================================
+   PRINT MEDIA - COMPLETELY HIDE SIDEBAR & RESET LAYOUT
+   ========================================================= */
+@media print {
+  .app-shell {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  .sidebar-track,
+  aside.sidebar-aside,
+  .sidebar-aside,
+  .app-shell > .sidebar-track {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    visibility: hidden !important;
+    position: absolute !important;
+    left: -9999px !important;
+  }
+
+  .main-wrapper,
+  .workspace {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  .workspace-main,
+  .workspace-content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}

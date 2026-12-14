@@ -1,0 +1,454 @@
+.report-stack {
+  width: 210mm;
+  margin: 0 auto;
+}
+
+.report-paper {
+  position: relative;
+  isolation: isolate;
+  width: 210mm;
+  height: 297mm;
+  margin: 0 auto 10mm;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(30, 57, 111, 0.14);
+}
+
+.report-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #fff;
+  border-top: 13mm solid #fff;
+  border-bottom: 11mm solid #263f85;
+}
+
+.report-art::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: #ee5559;
+}
+
+.report-art::after {
+  content: "This report is intended to help clinical management. It is not valid for medico-legal purposes. Discrepancies due to technical or typing errors should be reported within 3 days for correction.";
+  position: absolute;
+  right: 14mm;
+  bottom: 3.3mm;
+  left: 14mm;
+  color: #fff;
+  font: 700 8px/1.25 Arial, sans-serif;
+  text-align: center;
+}
+
+.report-content {
+  position: absolute;
+  z-index: 1;
+  top: 45mm;
+  right: 12mm;
+  bottom: 25mm;
+  left: 12mm;
+  color: #253a58;
+}
+
+.report-letterhead {
+  position: absolute;
+  right: -12mm;
+  top: -38mm;
+  left: -12mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 29mm;
+  padding: 5mm 12mm 4mm;
+  border-bottom: 1.4mm solid #304d9f;
+  background: #fff;
+}
+
+.report-letterhead-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.letterhead-logo {
+  display: block;
+  width: 64px;
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.report-letterhead-contact {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  gap: 2px;
+}
+
+.report-letterhead-contact b {
+  font-size: 11px;
+  color: #1e3a8a;
+}
+
+.report-letterhead-contact span {
+  font-size: 10px;
+  color: #334155;
+}
+
+.report-letterhead-contact small {
+  font-size: 9px;
+  color: #64748b;
+}
+
+.patient-card {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.patient-card div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.patient-card p {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.patient-card b {
+  font-family: "Playfair Display", Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  font-style: normal;
+  color: #1e293b;
+  min-width: 105px;
+}
+
+.patient-card p.report-barcode {
+  --barcode-side-padding: 12px;
+  position: relative;
+  inset-inline-start: calc(-1 * var(--barcode-side-padding));
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: min(100%, 200px);
+  padding: 1px var(--barcode-side-padding) 0;
+  box-sizing: border-box;
+  background: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.report-paper .report-patient-name {
+  font-family: "Times New Roman", Times, serif;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.patient-card .report-patient-name .patient-card-digits {
+  font-weight: inherit;
+}
+
+.patient-card .report-barcode-bars {
+  display: flex;
+  height: 24px;
+}
+
+.patient-card .report-barcode-bars > span {
+  flex-basis: 0;
+}
+
+.patient-card .report-barcode-bars > span:nth-child(odd) {
+  background: #000;
+}
+
+.patient-card .report-barcode .report-barcode-value {
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 8px !important;
+  line-height: 1;
+  text-align: center;
+}
+
+.report-title {
+  text-align: center;
+  margin: 8px 0 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.report-title span {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1e3a8a;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.report-title small {
+  font-size: 9px;
+  color: #64748b;
+}
+
+.continuation-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid #1e3a8a;
+  font-size: 12px;
+  color: #1e3a8a;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.report-table th {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-weight: 700;
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1.5px solid #94a3b8;
+  font-size: 10.5px;
+}
+
+.report-table th:nth-child(2) {
+  text-align: center;
+}
+
+.report-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.report-table td:nth-child(2) {
+  text-align: center;
+}
+
+.report-observed {
+  text-align: center;
+}
+
+.report-observed-value {
+  font-weight: 400;
+}
+
+.report-observed.is-out-of-range .report-observed-value {
+  font-weight: 700;
+}
+
+.report-table tr.department td {
+  background: #f8fafc;
+  color: #1e3a8a;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 6px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-top: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.report-table tbody tr:not(.department) td:first-child .report-test-name {
+  font-weight: 400;
+}
+
+.report-table td small {
+  display: block;
+  color: #64748b;
+  font-size: 8.5px;
+}
+
+.report-end {
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #64748b;
+  margin: 12px 0 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.report-paper .signature {
+  position: absolute;
+  bottom: 5mm;
+  right: 0;
+  width: 60mm;
+  min-height: 28mm;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4mm;
+}
+
+.report-paper .signature-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50mm;
+  height: 14mm;
+  flex: 0 0 14mm;
+  margin: 0 auto 0.5mm;
+  overflow: hidden;
+}
+
+.report-paper .doctor-signature-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 33%;
+  transform: none;
+}
+
+.signature b {
+  font-size: 11px;
+  color: #1e293b;
+}
+
+.signature strong {
+  font-size: 10px;
+  color: #334155;
+}
+
+.signature small {
+  font-size: 8px;
+  color: #64748b;
+}
+
+.report-paper .signature-doctor,
+.report-paper .signature-credentials {
+  display: block;
+  color: #111827;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.report-paper .signature-doctor {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+.report-paper .signature-credentials {
+  font-size: 9px;
+}
+
+.report-page-number {
+  position: absolute;
+  bottom: 4mm;
+  right: 14mm;
+  font-size: 9px;
+  color: #ffffff;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.report-print-control {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.report-print-control select {
+  height: 38px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+}
+
+.without-letterhead .report-art,
+.without-letterhead .report-letterhead {
+  display: none !important;
+}
+
+.without-letterhead .report-content {
+  top: 40mm;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0mm !important;
+}
+
+@media print {
+
+  .preview-head,
+  header.preview-head,
+  .page-head,
+  header.page-head,
+  .report-print-control,
+  .toast,
+  .app-toast {
+    display: none !important;
+  }
+
+  .preview-container,
+  .page-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .report-stack {
+    margin: 0 auto !important;
+    width: 210mm !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .report-paper {
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    page-break-after: always;
+    break-after: page;
+    height: 297mm !important;
+    width: 210mm !important;
+  }
+
+  .report-paper:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+.report-stack.pdf-export .report-paper {
+  margin: 0;
+  box-shadow: none;
+}
+
+.report-table .report-observed-value,
+.report-table .report-narrative-row td,
+.report-table .report-row-remark {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-table .report-narrative-row td[colspan] {
+  text-align: left;
+}
