@@ -9,10 +9,17 @@ const controls = {
   select: 'Dropdown', radio: 'Radio', 'multi-select': 'Multi Select', calculated: 'Calculated', document: 'Document',
 };
 
+function parameterLeaves(parameters) {
+  return parameters.flatMap(row => {
+    const children = row?.parameters?.length ? row.parameters : row?.children;
+    return Array.isArray(children) && children.length ? parameterLeaves(children) : row ? [row] : [];
+  });
+}
+
 export default function ParameterConfigPanel({ testId, parameters = [], editable }) {
   const { currentUser } = useApp();
   const canApprove = ['administrator', 'pathologist'].includes(currentUser?.role);
-  const rows = parameters.length ? parameters : [{ id: 'primary', name: 'Primary parameter' }];
+  const rows = parameters.length ? parameterLeaves(parameters) : [{ id: 'primary', name: 'Primary parameter' }];
   const [selected, setSelected] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('parameter');
     return rows.some((row) => String(row.id || row._id) === requested) ? requested : '';
@@ -52,6 +59,9 @@ export default function ParameterConfigPanel({ testId, parameters = [], editable
     const active = item.versions.find((revision) => revision.approvedAt && revision.number === item.activeVersion);
     return active ? [{ item, active }] : [];
   });
+  const requested = new URLSearchParams(window.location.search);
+  const chosen = requested.get('parameter') === parameterId &&
+    approvedOptions.find(({ item }) => item._id === requested.get('assignFormula'));
   const save = async (approve = false) => {
     if (!approve && result.control === 'calculated' &&
         (!version || assignment.bindings.length !== version.definition.dependencies.length)) {
@@ -90,6 +100,13 @@ export default function ParameterConfigPanel({ testId, parameters = [], editable
         {stored?.approved?.formula && <p>Approved formula version {stored.approved.formula.version}</p>}
       </div>}
       {editable && result && <>
+        {chosen && assignment?.formulaId !== chosen.item._id && <button type="button" onClick={() => {
+          const match = suggestion?.formulaId === chosen.item._id && suggestion.version === chosen.active.number &&
+            !suggestion.blockedReason;
+          setResult({ ...result, control: 'calculated' });
+          setAssignment({ formulaId: chosen.item._id, version: chosen.active.number,
+            bindings: match ? suggestion.bindings : [], outputDecimalPlaces: match ? suggestion.outputDecimalPlaces : undefined });
+        }}>Assign {chosen.active.definition.name} v{chosen.active.number}</button>}
         <label>Result type <select value={result.control} onChange={(event) => {
           setResult({ ...result, control: event.target.value });
           if (event.target.value !== 'calculated') setAssignment(null);
@@ -129,6 +146,8 @@ export default function ParameterConfigPanel({ testId, parameters = [], editable
               onChange={(event) => setAssignment({ ...assignment,
                 outputDecimalPlaces: event.target.value === '' ? undefined : Number(event.target.value) })} />
           </label>}
+          {version?.definition.requiredContext === 'urine-specimen' &&
+            <p>Each report requires verified urine collection details before automatic calculation.</p>}
           {version?.definition.dependencies.map((dep) => {
             const binding = assignment.bindings.find((item) => item.variable === dep.variable);
             if (dep.source === 'constant') return <label key={dep.variable}>{dep.variable} ({dep.requiredUnit || 'unitless'})

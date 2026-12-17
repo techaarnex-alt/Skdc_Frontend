@@ -1,8 +1,8 @@
 import React from 'react';
 
-export default function DynamicResultInput({ test, value, optionIds = [], onValue, onOptions }) {
+export default function DynamicResultInput({ test, allowPartial = false, value, optionIds = [], onValue, onOptions }) {
   const control = test.resultConfig?.control;
-  const required = !test.optional;
+  const required = !allowPartial && !test.optional;
   const options = test.resultConfig?.options?.filter((item) => item.isActive) || [];
   const label = test.name + ' result';
   if (control === 'calculated' || test.formulaSnapshot) {
@@ -13,6 +13,7 @@ export default function DynamicResultInput({ test, value, optionIds = [], onValu
       <input type="radio" name={test.reportItemId} required={required} checked={optionIds.includes(item.id)}
         onChange={() => onOptions([item.id])} /> {item.label}
     </label>)}
+    {!!optionIds.length && <button type="button" onClick={() => onOptions([])}>Clear</button>}
   </div>;
   if (control === 'select' || control === 'multi-select') {
     const multiple = control === 'multi-select';

@@ -70,41 +70,43 @@ export default function ReportList({
                   <td>{report.createdOn}</td>
                   <td>
                     <span className={`status ${report.status.toLowerCase()}`}>
-                      {report.status}
+                      {report.isPartial ? "Final (partial)" : report.status}
                     </span>
                   </td>
                   <td className="report-actions-cell">
-                    {report.status === 'Final' ? (
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => onOpen(report)}
-                        title="Preview report"
-                      >
-                        Preview
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => onResults?.(report)}
-                        title="Enter results"
-                      >
-                        Enter results
-                      </button>
-                    )}
-                    {onEdit && (
-                      <button
-                        type="button"
-                        className="secondary small report-edit-btn"
-                        onClick={() => onEdit(report)}
-                        title="Edit report details & observed results"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                      >
-                        <LuSquarePen size={13} />
-                        Edit
-                      </button>
-                    )}
+                    <div className="report-actions-group">
+                      {report.status === 'Final' ? (
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() => onOpen(report)}
+                          title="Preview report"
+                        >
+                          Preview
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() => onResults?.(report)}
+                          title="Enter results"
+                        >
+                          Enter results
+                        </button>
+                      )}
+                      {onEdit && (
+                        <button
+                          type="button"
+                          className="secondary small report-edit-btn"
+                          onClick={() => onEdit(report)}
+                          title="Edit report details & observed results"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        >
+                          <LuSquarePen size={13} />
+                          Edit
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

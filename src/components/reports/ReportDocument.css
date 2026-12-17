@@ -288,6 +288,18 @@
   text-transform: uppercase;
 }
 
+.report-paper .report-checked-by {
+  position: absolute;
+  left: 0;
+  bottom: 5mm;
+  color: #000;
+  font: bold 10pt/1.2 "Times New Roman", serif;
+}
+
+.without-letterhead .report-checked-by {
+  bottom: 0;
+}
+
 .report-paper .signature {
   position: absolute;
   bottom: 5mm;

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import definitions from '../../skdc-backend/skdc_backend/src/constants/formulaDrafts.js';
-import backend from '../../skdc-backend/skdc_backend/src/services/formula.service.js';
-import backendGraph from '../../skdc-backend/skdc_backend/src/utils/formulaGraph.js';
+import definitions from '../../Skdc_Backend/src/constants/formulaDrafts.js';
+import backend from '../../Skdc_Backend/src/services/formula.service.js';
+import backendGraph from '../../Skdc_Backend/src/utils/formulaGraph.js';
 import { calculate } from '../src/utils/formulaEngine/formulaCalculation.js';
 import { calculateReport } from '../src/utils/formulaEngine/formulaGraph.js';
 import { hasBookedDependency } from '../src/utils/formulaEngine/formulaDependency.js';

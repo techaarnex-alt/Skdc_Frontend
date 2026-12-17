@@ -1,8 +1,14 @@
-import ParameterConfigPanel from './ParameterConfigPanel';
-import React, { useState, useEffect } from 'react';
-import { api } from '../../api';
-import { REQUIRED_CATEGORIES } from './CategoryNav';
-import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
+import ParameterConfigPanel from "./ParameterConfigPanel";
+import React, { useState, useEffect } from "react";
+import { api } from "../../api";
+import { REQUIRED_CATEGORIES } from "./CategoryNav";
+// import { TEST_SAMPLE_TYPES } from "../../constants";
+import { TEST_SAMPLE_TYPES } from "../../constants/index";
+import {
+  parameterDragHandle,
+  parameterDropHandlers,
+  reorderParameters,
+} from "./parameterOrder";
 import {
   LuArrowLeft,
   LuSave,
@@ -12,7 +18,7 @@ import {
   LuCheck,
   LuX,
   LuGripVertical,
-} from 'react-icons/lu';
+} from "react-icons/lu";
 
 export default function TestEdit({
   testId, // null if creating new
@@ -22,45 +28,46 @@ export default function TestEdit({
   isNew = false,
 }) {
   const [formData, setFormData] = useState({
-    name: '',
-    shortName: '',
-    code: '',
-    category: category && category !== 'All' ? category : 'Haematology',
-    testType: 'single_parameter',
-    unit: '',
-    inputType: 'numeric',
-    defaultResult: '',
-    referenceRange: '',
+    name: "",
+    shortName: "",
+    code: "",
+    category: category && category !== "All" ? category : "Haematology",
+    testType: "single_parameter",
+    unit: "",
+    inputType: "numeric",
+    defaultResult: "",
+    referenceRange: "",
     rate: 0,
     optional: false,
     alertable: true,
-    status: 'active',
+    status: "active",
     orderable: true,
     order: 1,
-    note: '',
+    note: "",
+    sampleType: "",
     parameters: [],
   });
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [savedParameterIds, setSavedParameterIds] = useState([]);
-  const [orderMessage, setOrderMessage] = useState('');
-  const [error, setError] = useState('');
+  const [orderMessage, setOrderMessage] = useState("");
+  const [error, setError] = useState("");
   const [availableTests, setAvailableTests] = useState([]);
-  const [testListStatus, setTestListStatus] = useState('loading');
-  const [linkedTestCategory, setLinkedTestCategory] = useState('');
-  const [linkedTestSearch, setLinkedTestSearch] = useState('');
+  const [testListStatus, setTestListStatus] = useState("loading");
+  const [linkedTestCategory, setLinkedTestCategory] = useState("");
+  const [linkedTestSearch, setLinkedTestSearch] = useState("");
   const [showLinkedMatches, setShowLinkedMatches] = useState(false);
-  const [selectedCatalogueTestId, setSelectedCatalogueTestId] = useState('');
+  const [selectedCatalogueTestId, setSelectedCatalogueTestId] = useState("");
   const [showAddParamModal, setShowAddParamModal] = useState(false);
   const [newParamForm, setNewParamForm] = useState({
-    name: '',
-    testId: '',
-    unit: '',
-    referenceRange: '',
+    name: "",
+    testId: "",
+    unit: "",
+    referenceRange: "",
     rate: 0,
-    inputType: 'numeric',
-    defaultResult: '',
+    inputType: "numeric",
+    defaultResult: "",
     optional: false,
   });
 
@@ -68,34 +75,44 @@ export default function TestEdit({
   useEffect(() => {
     if (!isNew && testId) {
       setLoading(true);
-      setError('');
-      api.getCatalogueTest(testId)
+      setError("");
+      api
+        .getCatalogueTest(testId)
         .then((data) => {
-          setSavedParameterIds((data.parameters || []).map((param) => param.id || param._id));
+          setSavedParameterIds(
+            (data.parameters || []).map((param) => param.id || param._id),
+          );
           setFormData({
             ...data,
-            name: data.name || '',
-            shortName: data.shortName || '',
-            code: data.code || '',
-            category: data.category || (category !== 'All' ? category : 'Haematology'),
-            testType: data.testType || (data.parameters?.length > 1 ? 'multi_parameter' : 'single_parameter'),
-            unit: data.unit || data.parameters?.[0]?.unit || '',
-            inputType: data.inputType || 'numeric',
-            defaultResult: data.defaultResult || '',
-            referenceRange: data.referenceRange || data.parameters?.[0]?.referenceRange || '',
+            name: data.name || "",
+            shortName: data.shortName || "",
+            code: data.code || "",
+            category:
+              data.category || (category !== "All" ? category : "Haematology"),
+            testType:
+              data.testType ||
+              (data.parameters?.length > 1
+                ? "multi_parameter"
+                : "single_parameter"),
+            unit: data.unit || data.parameters?.[0]?.unit || "",
+            inputType: data.inputType || "numeric",
+            defaultResult: data.defaultResult || "",
+            referenceRange:
+              data.referenceRange || data.parameters?.[0]?.referenceRange || "",
             rate: data.rate !== undefined ? data.rate : 0,
             optional: Boolean(data.optional),
             alertable: data.alertable !== false,
-            status: data.status || 'active',
+            status: data.status || "active",
             orderable: data.orderable !== false,
             order: data.order || 1,
-            note: data.note || '',
+            note: data.note || "",
+            sampleType: data.sampleType || "",
             parameters: Array.isArray(data.parameters) ? data.parameters : [],
           });
           setLoading(false);
         })
         .catch((err) => {
-          setError(err.message || 'Failed to load test details');
+          setError(err.message || "Failed to load test details");
           setLoading(false);
         });
     }
@@ -105,30 +122,48 @@ export default function TestEdit({
     let cancelled = false;
     const loadTests = async () => {
       try {
-        const response = await api.getCatalogueTests('All', { limit: 0 });
+        const response = await api.getCatalogueTests("All", { limit: 0 });
         if (!cancelled) {
-          setAvailableTests(Array.isArray(response) ? response : response.tests);
-          setTestListStatus('ready');
+          setAvailableTests(
+            Array.isArray(response) ? response : response.tests,
+          );
+          setTestListStatus("ready");
         }
       } catch {
-        if (!cancelled) setTestListStatus('error');
+        if (!cancelled) setTestListStatus("error");
       }
     };
     loadTests();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const linkedCategories = [...new Set(availableTests.map((test) => test.category || 'General'))];
+  const linkedCategories = [
+    ...new Set(availableTests.map((test) => test.category || "General")),
+  ];
   const linkedTestQuery = linkedTestSearch.trim().toLowerCase();
-  const visibleLinkedTests = availableTests.filter((test) =>
-    (!linkedTestCategory || (test.category || 'General') === linkedTestCategory) &&
-    [test.name, test.investigation, test.shortName, test.code, test.testCode]
-      .some((value) => String(value ?? '').toLowerCase().includes(linkedTestQuery))
+  const visibleLinkedTests = availableTests.filter(
+    (test) =>
+      (!linkedTestCategory ||
+        (test.category || "General") === linkedTestCategory) &&
+      [
+        test.name,
+        test.investigation,
+        test.shortName,
+        test.code,
+        test.testCode,
+      ].some((value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .includes(linkedTestQuery),
+      ),
   );
   const currentLinkedTest = availableTests.find(
-    (test) => String(test._id || test.id) === selectedCatalogueTestId
+    (test) => String(test._id || test.id) === selectedCatalogueTestId,
   );
-  const hiddenLinkedTest = currentLinkedTest && !visibleLinkedTests.includes(currentLinkedTest);
+  const hiddenLinkedTest =
+    currentLinkedTest && !visibleLinkedTests.includes(currentLinkedTest);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -136,27 +171,31 @@ export default function TestEdit({
 
   // Reorder parameter in list
   const moveParam = (from, to) => {
-    setOrderMessage('');
+    setOrderMessage("");
     setFormData((prev) => ({
       ...prev,
       parameters: reorderParameters(prev.parameters, from, to),
     }));
   };
 
-  const orderedParamIds = formData.parameters.map((param) => param.id || param._id);
-  const canSaveOrder = !isNew && orderedParamIds.length === savedParameterIds.length &&
+  const orderedParamIds = formData.parameters.map(
+    (param) => param.id || param._id,
+  );
+  const canSaveOrder =
+    !isNew &&
+    orderedParamIds.length === savedParameterIds.length &&
     orderedParamIds.every((id) => id && savedParameterIds.includes(id)) &&
     orderedParamIds.some((id, index) => id !== savedParameterIds[index]);
 
   const saveParameterOrder = async () => {
     setSaving(true);
-    setOrderMessage('');
+    setOrderMessage("");
     try {
       await api.reorderTestParameters(testId, orderedParamIds);
       setSavedParameterIds(orderedParamIds);
-      setOrderMessage('Parameter order saved.');
+      setOrderMessage("Parameter order saved.");
     } catch (err) {
-      setOrderMessage(err.message || 'Could not save parameter order.');
+      setOrderMessage(err.message || "Could not save parameter order.");
     } finally {
       setSaving(false);
     }
@@ -171,27 +210,31 @@ export default function TestEdit({
     setFormData((prev) => ({
       ...prev,
       parameters: nextParams,
-      testType: nextParams.length <= 1 ? 'single_parameter' : prev.testType,
+      testType: nextParams.length <= 1 ? "single_parameter" : prev.testType,
     }));
   };
 
   // Handle selecting an existing test to auto-populate new parameter
   const selectLinkedTest = (selectedId) => {
-    const linked = availableTests.find((t) => String(t._id || t.id) === String(selectedId));
+    const linked = availableTests.find(
+      (t) => String(t._id || t.id) === String(selectedId),
+    );
     setSelectedCatalogueTestId(selectedId);
 
     if (linked) {
-      const parameter = linked.parameters?.length === 1 ? linked.parameters[0] : null;
+      const parameter =
+        linked.parameters?.length === 1 ? linked.parameters[0] : null;
       setNewParamForm((prev) => ({
         ...prev,
-        testId: String(parameter?.testId || ''),
-        name: linked.name || linked.investigation || '',
-        unit: linked.unit || parameter?.unit || '',
-        referenceRange: linked.referenceRange || parameter?.referenceRange || '',
+        testId: String(parameter?.testId || ""),
+        name: linked.name || linked.investigation || "",
+        unit: linked.unit || parameter?.unit || "",
+        referenceRange:
+          linked.referenceRange || parameter?.referenceRange || "",
         rate: linked.rate ?? parameter?.rate ?? 0,
       }));
     } else {
-      setNewParamForm((prev) => ({ ...prev, testId: '' }));
+      setNewParamForm((prev) => ({ ...prev, testId: "" }));
     }
   };
 
@@ -211,21 +254,21 @@ export default function TestEdit({
     setFormData((prev) => ({
       ...prev,
       parameters: nextParams,
-      testType: nextParams.length > 1 ? 'multi_parameter' : prev.testType,
+      testType: nextParams.length > 1 ? "multi_parameter" : prev.testType,
     }));
 
     // Reset modal
     setNewParamForm({
-      name: '',
-      testId: '',
-      unit: '',
-      referenceRange: '',
+      name: "",
+      testId: "",
+      unit: "",
+      referenceRange: "",
       rate: 0,
-      inputType: 'numeric',
-      defaultResult: '',
+      inputType: "numeric",
+      defaultResult: "",
       optional: false,
     });
-    setSelectedCatalogueTestId('');
+    setSelectedCatalogueTestId("");
     setShowAddParamModal(false);
   };
 
@@ -233,12 +276,12 @@ export default function TestEdit({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      setError('Test name is required');
+      setError("Test name is required");
       return;
     }
 
     setSaving(true);
-    setError('');
+    setError("");
 
     try {
       const payload = {
@@ -251,9 +294,13 @@ export default function TestEdit({
         optional: Boolean(formData.optional),
         alertable: Boolean(formData.alertable),
         orderable: Boolean(formData.orderable),
+        sampleType: (formData.sampleType || "").trim(),
         parameters: formData.parameters.map((p, idx) => ({
           ...p,
-          unit: p.unitOverride === '' && p.unit === p.linkedDetails?.unit ? '' : p.unit,
+          unit:
+            p.unitOverride === "" && p.unit === p.linkedDetails?.unit
+              ? ""
+              : p.unit,
           order: idx + 1,
           rate: Number(p.rate) || 0,
           optional: Boolean(p.optional),
@@ -268,10 +315,10 @@ export default function TestEdit({
       }
 
       setSaving(false);
-      onSaveSuccess(result, isNew ? 'created' : 'updated');
+      onSaveSuccess(result, isNew ? "created" : "updated");
     } catch (err) {
       setSaving(false);
-      setError(err.message || 'Failed to save test');
+      setError(err.message || "Failed to save test");
     }
   };
 
@@ -291,10 +338,17 @@ export default function TestEdit({
       {/* Header */}
       <div className="catalogue-view-header">
         <div className="view-header-left">
-          <button type="button" className="cat-btn-back" onClick={onBack} title="Cancel and go back">
+          <button
+            type="button"
+            className="cat-btn-back"
+            onClick={onBack}
+            title="Cancel and go back"
+          >
             <LuArrowLeft /> Cancel
           </button>
-          <h1>{isNew ? 'Add New Laboratory Test' : `Edit Test: ${formData.name}`}</h1>
+          <h1>
+            {isNew ? "Add New Laboratory Test" : `Edit Test: ${formData.name}`}
+          </h1>
         </div>
 
         <div className="view-header-actions">
@@ -304,7 +358,8 @@ export default function TestEdit({
             onClick={handleSubmit}
             disabled={saving}
           >
-            <LuSave /> {saving ? 'Saving...' : (isNew ? 'Create Test' : 'Save Changes')}
+            <LuSave />{" "}
+            {saving ? "Saving..." : isNew ? "Create Test" : "Save Changes"}
           </button>
         </div>
       </div>
@@ -323,7 +378,7 @@ export default function TestEdit({
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => handleChange('name', e.target.value)}
+                onChange={(e) => handleChange("name", e.target.value)}
                 placeholder="e.g. Total Bilirubin"
                 required
               />
@@ -334,7 +389,7 @@ export default function TestEdit({
               <input
                 type="text"
                 value={formData.shortName}
-                onChange={(e) => handleChange('shortName', e.target.value)}
+                onChange={(e) => handleChange("shortName", e.target.value)}
                 placeholder="e.g. TBIL"
               />
             </label>
@@ -344,9 +399,9 @@ export default function TestEdit({
               <input
                 type="text"
                 value={formData.code}
-                onChange={(e) => handleChange('code', e.target.value)}
+                onChange={(e) => handleChange("code", e.target.value)}
                 placeholder="e.g. BC005"
-                style={{ textTransform: 'uppercase' }}
+                style={{ textTransform: "uppercase" }}
               />
             </label>
 
@@ -354,9 +409,9 @@ export default function TestEdit({
               <span className="field-label">Category</span>
               <select
                 value={formData.category}
-                onChange={(e) => handleChange('category', e.target.value)}
+                onChange={(e) => handleChange("category", e.target.value)}
               >
-                {REQUIRED_CATEGORIES.filter((c) => c !== 'All').map((cat) => (
+                {REQUIRED_CATEGORIES.filter((c) => c !== "All").map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -368,7 +423,7 @@ export default function TestEdit({
               <span className="field-label">Test Type</span>
               <select
                 value={formData.testType}
-                onChange={(e) => handleChange('testType', e.target.value)}
+                onChange={(e) => handleChange("testType", e.target.value)}
               >
                 <option value="single_parameter">Single Parameter</option>
                 <option value="multi_parameter">Multi-Parameter</option>
@@ -384,7 +439,7 @@ export default function TestEdit({
                 min="0"
                 step="0.01"
                 value={formData.rate}
-                onChange={(e) => handleChange('rate', e.target.value)}
+                onChange={(e) => handleChange("rate", e.target.value)}
               />
             </label>
 
@@ -394,7 +449,7 @@ export default function TestEdit({
                 type="number"
                 min="1"
                 value={formData.order}
-                onChange={(e) => handleChange('order', e.target.value)}
+                onChange={(e) => handleChange("order", e.target.value)}
               />
             </label>
 
@@ -402,7 +457,7 @@ export default function TestEdit({
               <span className="field-label">Status</span>
               <select
                 value={formData.status}
-                onChange={(e) => handleChange('status', e.target.value)}
+                onChange={(e) => handleChange("status", e.target.value)}
               >
                 <option value="active">Active</option>
                 <option value="needs_review">Needs Review</option>
@@ -410,16 +465,30 @@ export default function TestEdit({
               </select>
             </label>
           </div>
+          <label className="form-field">
+            <span className="field-label">Sample Type</span>
+            <select
+              value={formData.sampleType}
+              onChange={(e) => handleChange("sampleType", e.target.value)}
+            >
+              <option value="">Select sample type</option>
+              {TEST_SAMPLE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {/* Single parameter configurations */}
-          {formData.testType === 'single_parameter' && (
+          {formData.testType === "single_parameter" && (
             <div className="catalogue-form-grid mt-4">
               <label className="form-field">
                 <span className="field-label">Unit</span>
                 <input
                   type="text"
                   value={formData.unit}
-                  onChange={(e) => handleChange('unit', e.target.value)}
+                  onChange={(e) => handleChange("unit", e.target.value)}
                   placeholder="e.g. mg/dL, g/dL"
                 />
               </label>
@@ -429,7 +498,9 @@ export default function TestEdit({
                 <input
                   type="text"
                   value={formData.referenceRange}
-                  onChange={(e) => handleChange('referenceRange', e.target.value)}
+                  onChange={(e) =>
+                    handleChange("referenceRange", e.target.value)
+                  }
                   placeholder="e.g. 0.2–1.2"
                 />
               </label>
@@ -438,7 +509,7 @@ export default function TestEdit({
                 <span className="field-label">Input Type</span>
                 <select
                   value={formData.inputType}
-                  onChange={(e) => handleChange('inputType', e.target.value)}
+                  onChange={(e) => handleChange("inputType", e.target.value)}
                 >
                   <option value="numeric">Numeric</option>
                   <option value="text">Text / Free text</option>
@@ -452,7 +523,9 @@ export default function TestEdit({
                 <input
                   type="text"
                   value={formData.defaultResult}
-                  onChange={(e) => handleChange('defaultResult', e.target.value)}
+                  onChange={(e) =>
+                    handleChange("defaultResult", e.target.value)
+                  }
                   placeholder="e.g. Negative"
                 />
               </label>
@@ -465,7 +538,7 @@ export default function TestEdit({
               <input
                 type="checkbox"
                 checked={formData.orderable}
-                onChange={(e) => handleChange('orderable', e.target.checked)}
+                onChange={(e) => handleChange("orderable", e.target.checked)}
               />
               <span>Orderable (Available in Test Booking)</span>
             </label>
@@ -474,7 +547,7 @@ export default function TestEdit({
               <input
                 type="checkbox"
                 checked={formData.alertable}
-                onChange={(e) => handleChange('alertable', e.target.checked)}
+                onChange={(e) => handleChange("alertable", e.target.checked)}
               />
               <span>Alertable (Highlight out-of-range abnormal results)</span>
             </label>
@@ -483,18 +556,20 @@ export default function TestEdit({
               <input
                 type="checkbox"
                 checked={formData.optional}
-                onChange={(e) => handleChange('optional', e.target.checked)}
+                onChange={(e) => handleChange("optional", e.target.checked)}
               />
               <span>Optional test</span>
             </label>
           </div>
 
           <label className="form-field mt-4">
-            <span className="field-label">Clinical Notes / Sample Instructions</span>
+            <span className="field-label">
+              Clinical Notes / Sample Instructions
+            </span>
             <textarea
               rows="2"
               value={formData.note}
-              onChange={(e) => handleChange('note', e.target.value)}
+              onChange={(e) => handleChange("note", e.target.value)}
               placeholder="e.g. Fasting 10-12 hours required before blood draw."
             />
           </label>
@@ -508,7 +583,8 @@ export default function TestEdit({
                 <LuLayers /> Nested Parameters ({formData.parameters.length})
               </h2>
               <span className="subtext">
-                Manage components reported under this test. Add, reorder, or remove parameters.
+                Manage components reported under this test. Add, reorder, or
+                remove parameters.
               </span>
             </div>
 
@@ -516,8 +592,8 @@ export default function TestEdit({
               type="button"
               className="cat-btn-secondary"
               onClick={() => {
-                setLinkedTestCategory('');
-                setLinkedTestSearch('');
+                setLinkedTestCategory("");
+                setLinkedTestSearch("");
                 setShowLinkedMatches(false);
                 setShowAddParamModal(true);
               }}
@@ -527,7 +603,12 @@ export default function TestEdit({
           </div>
 
           {canSaveOrder && (
-            <button type="button" className="cat-btn-secondary" onClick={saveParameterOrder} disabled={saving}>
+            <button
+              type="button"
+              className="cat-btn-secondary"
+              onClick={saveParameterOrder}
+              disabled={saving}
+            >
               Save parameter order
             </button>
           )}
@@ -537,14 +618,14 @@ export default function TestEdit({
               <table className="app-table catalogue-parameters-edit-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '80px' }}>Order</th>
+                    <th style={{ width: "80px" }}>Order</th>
                     <th>Parameter Name</th>
                     <th>Unit</th>
                     <th>Reference Range</th>
                     <th>Input Type</th>
                     <th>Rate (₹)</th>
                     <th>Optional</th>
-                    <th style={{ width: '100px' }}>Actions</th>
+                    <th style={{ width: "100px" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -555,18 +636,26 @@ export default function TestEdit({
                     >
                       <td>
                         <div className="reorder-mini-group">
-                          <span {...parameterDragHandle(pIdx, saving)}><LuGripVertical /></span>
+                          <span {...parameterDragHandle(pIdx, saving)}>
+                            <LuGripVertical />
+                          </span>
                           <span className="order-number">#{pIdx + 1}</span>
                         </div>
                       </td>
                       <td>
                         <input
                           type="text"
-                          value={param.name || ''}
+                          value={param.name || ""}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], name: e.target.value };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              name: e.target.value,
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                           placeholder="Parameter name"
                           className="param-inline-input font-medium"
@@ -576,11 +665,17 @@ export default function TestEdit({
                       <td>
                         <input
                           type="text"
-                          value={param.unit || ''}
+                          value={param.unit || ""}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], unit: e.target.value };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              unit: e.target.value,
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                           placeholder="Unit"
                           className="param-inline-input"
@@ -589,11 +684,17 @@ export default function TestEdit({
                       <td>
                         <input
                           type="text"
-                          value={param.referenceRange || ''}
+                          value={param.referenceRange || ""}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], referenceRange: e.target.value };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              referenceRange: e.target.value,
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                           placeholder="Reference range"
                           className="param-inline-input"
@@ -601,11 +702,17 @@ export default function TestEdit({
                       </td>
                       <td>
                         <select
-                          value={param.inputType || 'numeric'}
+                          value={param.inputType || "numeric"}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], inputType: e.target.value };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              inputType: e.target.value,
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                           className="param-inline-select"
                         >
@@ -621,21 +728,33 @@ export default function TestEdit({
                           value={param.rate !== undefined ? param.rate : 0}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], rate: Number(e.target.value) };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              rate: Number(e.target.value),
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                           className="param-inline-input"
-                          style={{ width: '70px' }}
+                          style={{ width: "70px" }}
                         />
                       </td>
-                      <td style={{ textAlign: 'center' }}>
+                      <td style={{ textAlign: "center" }}>
                         <input
                           type="checkbox"
                           checked={Boolean(param.optional)}
                           onChange={(e) => {
                             const next = [...formData.parameters];
-                            next[pIdx] = { ...next[pIdx], optional: e.target.checked };
-                            setFormData((prev) => ({ ...prev, parameters: next }));
+                            next[pIdx] = {
+                              ...next[pIdx],
+                              optional: e.target.checked,
+                            };
+                            setFormData((prev) => ({
+                              ...prev,
+                              parameters: next,
+                            }));
                           }}
                         />
                       </td>
@@ -656,7 +775,10 @@ export default function TestEdit({
             </div>
           ) : (
             <div className="catalogue-empty-params">
-              <p>No parameters added yet. Click "+ Add Parameter" to link or create parameters.</p>
+              <p>
+                No parameters added yet. Click "+ Add Parameter" to link or
+                create parameters.
+              </p>
             </div>
           )}
         </div>
@@ -667,16 +789,29 @@ export default function TestEdit({
             Cancel
           </button>
           <button type="submit" className="cat-btn-primary" disabled={saving}>
-            <LuSave /> {saving ? 'Saving...' : (isNew ? 'Create Test' : 'Save Changes')}
+            <LuSave />{" "}
+            {saving ? "Saving..." : isNew ? "Create Test" : "Save Changes"}
           </button>
         </div>
       </form>
-      {testId && <ParameterConfigPanel testId={testId} parameters={formData.parameters} editable />}
+      {testId && (
+        <ParameterConfigPanel
+          testId={testId}
+          parameters={formData.parameters}
+          editable
+        />
+      )}
 
       {/* Add Parameter Modal */}
       {showAddParamModal && (
-        <div className="cat-modal-backdrop" onClick={() => setShowAddParamModal(false)}>
-          <div className="cat-modal-content" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="cat-modal-backdrop"
+          onClick={() => setShowAddParamModal(false)}
+        >
+          <div
+            className="cat-modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="cat-modal-header">
               <h3>Add Parameter</h3>
               <button
@@ -691,63 +826,76 @@ export default function TestEdit({
             <form onSubmit={handleAddParameter} className="cat-modal-form">
               <label className="form-field">
                 <span className="field-label">Test category</span>
-                <select value={linkedTestCategory} onChange={(event) => setLinkedTestCategory(event.target.value)}>
+                <select
+                  value={linkedTestCategory}
+                  onChange={(event) =>
+                    setLinkedTestCategory(event.target.value)
+                  }
+                >
                   <option value="">All tests ({availableTests.length})</option>
                   {linkedCategories.map((name) => (
-                    <option key={name} value={name}>{name}</option>
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
                   ))}
                 </select>
               </label>
               <div
                 className="cat-test-search"
                 onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget)) setShowLinkedMatches(false);
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    setShowLinkedMatches(false);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Escape') setShowLinkedMatches(false);
+                  if (event.key === "Escape") setShowLinkedMatches(false);
                 }}
               >
-              <label className="form-field">
-                <span className="field-label">Search catalogue tests</span>
-                <input
-                  type="search"
-                  value={linkedTestSearch}
-                  onFocus={() => setShowLinkedMatches(true)}
-                  onChange={(event) => {
-                    setLinkedTestSearch(event.target.value);
-                    setShowLinkedMatches(true);
-                  }}
-                  placeholder="Search by test name or code"
-                />
-              </label>
-              {showLinkedMatches && linkedTestQuery && visibleLinkedTests.length > 0 && (
-                <ul
-                  aria-label="Matching catalogue tests"
-                  className="cat-test-search-dropdown"
-                >
-                  {visibleLinkedTests.map((test) => {
-                    const id = String(test._id || test.id);
-                    return (
-                      <li key={id}>
-                        <button
-                          type="button"
-                          className="cat-test-search-option"
-                          onClick={() => {
-                            selectLinkedTest(id);
-                            setLinkedTestSearch('');
-                            setShowLinkedMatches(false);
-                          }}
-                        >
-                          {test.name || test.investigation} ({test.category || 'General'})
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                <label className="form-field">
+                  <span className="field-label">Search catalogue tests</span>
+                  <input
+                    type="search"
+                    value={linkedTestSearch}
+                    onFocus={() => setShowLinkedMatches(true)}
+                    onChange={(event) => {
+                      setLinkedTestSearch(event.target.value);
+                      setShowLinkedMatches(true);
+                    }}
+                    placeholder="Search by test name or code"
+                  />
+                </label>
+                {showLinkedMatches &&
+                  linkedTestQuery &&
+                  visibleLinkedTests.length > 0 && (
+                    <ul
+                      aria-label="Matching catalogue tests"
+                      className="cat-test-search-dropdown"
+                    >
+                      {visibleLinkedTests.map((test) => {
+                        const id = String(test._id || test.id);
+                        return (
+                          <li key={id}>
+                            <button
+                              type="button"
+                              className="cat-test-search-option"
+                              onClick={() => {
+                                selectLinkedTest(id);
+                                setLinkedTestSearch("");
+                                setShowLinkedMatches(false);
+                              }}
+                            >
+                              {test.name || test.investigation} (
+                              {test.category || "General"})
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
               </div>
               <label className="form-field">
-                <span className="field-label">Copy from catalogue test (optional)</span>
+                <span className="field-label">
+                  Copy from catalogue test (optional)
+                </span>
                 <select
                   value={selectedCatalogueTestId}
                   onChange={(event) => selectLinkedTest(event.target.value)}
@@ -755,21 +903,31 @@ export default function TestEdit({
                   <option value="">-- Choose existing test to copy --</option>
                   {hiddenLinkedTest && (
                     <option value={selectedCatalogueTestId}>
-                      {currentLinkedTest.name || currentLinkedTest.investigation}
+                      {currentLinkedTest.name ||
+                        currentLinkedTest.investigation}
                     </option>
                   )}
                   {visibleLinkedTests.map((t) => (
                     <option key={t._id || t.id} value={t._id || t.id}>
-                      {t.name || t.investigation} ({t.category || 'General'})
+                      {t.name || t.investigation} ({t.category || "General"})
                     </option>
                   ))}
                 </select>
               </label>
-              {testListStatus === 'ready' && linkedTestQuery && visibleLinkedTests.length === 0 && (
-                <p role="status">No catalogue tests match your search.</p>
+              {testListStatus === "ready" &&
+                linkedTestQuery &&
+                visibleLinkedTests.length === 0 && (
+                  <p role="status">No catalogue tests match your search.</p>
+                )}
+              {testListStatus === "loading" && (
+                <p role="status">Loading existing tests…</p>
               )}
-              {testListStatus === 'loading' && <p role="status">Loading existing tests…</p>}
-              {testListStatus === 'error' && <p role="alert">Could not load existing tests. You can still add a parameter manually.</p>}
+              {testListStatus === "error" && (
+                <p role="alert">
+                  Could not load existing tests. You can still add a parameter
+                  manually.
+                </p>
+              )}
 
               <label className="form-field">
                 <span className="field-label">

@@ -44,7 +44,8 @@ const parseCataloguePath = () => {
 export default function TestCatalogue() {
   const formulaId = new URLSearchParams(window.location.search).get('formula');
   const [showFormulas, setShowFormulas] = useState(Boolean(formulaId));
-  const { printCatalogue } = useApp();
+  const { printCatalogue, currentUser } = useApp();
+  const canManageFormulas = ['administrator', 'pathologist'].includes(currentUser?.role);
 
   // Route state
   const [route, setRoute] = useState(parseCataloguePath);
@@ -162,30 +163,6 @@ export default function TestCatalogue() {
     setCurrentPage(1);
   };
 
-  // Move test up / down within category (Level 2 Reordering)
-  const handleMoveTest = async (index, delta) => {
-    if (route.category === 'All') return;
-    const targetIndex = index + delta;
-    if (targetIndex < 0 || targetIndex >= tests.length) return;
-
-    const nextTests = [...tests];
-    const temp = nextTests[index];
-    nextTests[index] = nextTests[targetIndex];
-    nextTests[targetIndex] = temp;
-
-    setTests(nextTests);
-
-    try {
-      const orderedIds = nextTests.map((t) => t.id || t._id);
-      await api.reorderCategoryTests(route.category, orderedIds);
-      setNotice('Test order updated successfully.');
-      setTimeout(() => setNotice(''), 3000);
-    } catch (err) {
-      setNotice(err.message || 'Failed to update test order.');
-      fetchTests();
-    }
-  };
-
   // Save category reordering (Level 1 Reordering)
   const handleSaveCategoryOrder = async (orderedCategoryNames) => {
     await api.reorderCatalogueCategories(orderedCategoryNames);
@@ -253,9 +230,9 @@ export default function TestCatalogue() {
           </p>
         </div>
         <div className="catalogue-page-head-actions">
-          {/* <button type="button" className="secondary" onClick={() => setShowFormulas((current) => !current)}>
+          {canManageFormulas && <button type="button" className="secondary" onClick={() => setShowFormulas((current) => !current)}>
             {showFormulas ? 'Close Formula Management' : 'Formula Management'}
-          </button> */}
+          </button>}
           {printCatalogue && (
             <button type="button" className="secondary" onClick={printCatalogue}>
               Print test availability / Save PDF
@@ -276,7 +253,7 @@ export default function TestCatalogue() {
         onOpenCategoryReorder={() => setShowCategoryReorderModal(true)}
       />
 
-      {showFormulas && <FormulaManagement initialId={formulaId} />}
+      {canManageFormulas && showFormulas && <FormulaManagement initialId={formulaId} />}
 
       {notice && <div className="catalogue-notice-banner">{notice}</div>}
 
@@ -305,8 +282,6 @@ export default function TestCatalogue() {
               )
             }
             onDeleteTest={handleDeleteTest}
-            onMoveUp={(index) => handleMoveTest(index, -1)}
-            onMoveDown={(index) => handleMoveTest(index, 1)}
             onAddNewTest={() =>
               navigateTo(`/test-catalogue/${encodeURIComponent(route.category === 'All' ? 'Haematology' : route.category)}/new`)
             }

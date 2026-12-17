@@ -17,7 +17,11 @@
   box-sizing: border-box !important;
 }
 
-.report-actions-cell {
+.app-table td.report-actions-cell {
+  vertical-align: middle;
+}
+
+.report-actions-group {
   display: flex;
   align-items: center;
   justify-content: center;

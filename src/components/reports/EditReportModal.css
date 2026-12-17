@@ -1,3 +1,40 @@
+.report-editor-loader {
+  display: grid;
+  place-items: center;
+}
+
+.report-editor-loader .session-restoring-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+}
+
+.report-editor-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.report-editor-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: #00665f;
+  background: #e3f4f1;
+  border-radius: 9px;
+  border: 0;
+  box-shadow: none;
+}
+
+.report-editor-toolbar button:hover {
+  background: #c7ebe5;
+  color: #115e59;
+}
+
 .edit-report-modal {
   max-width: 860px;
 }

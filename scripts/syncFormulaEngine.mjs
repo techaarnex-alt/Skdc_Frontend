@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
-const backend = new URL('../../skdc-backend/skdc_backend/src/', import.meta.url);
+const backend = new URL('../../Skdc_Backend/src/', import.meta.url);
 const target = new URL('../src/utils/formulaEngine/', import.meta.url);
 const modules = {
   'utils/formulaExpression': 'formulaExpression',

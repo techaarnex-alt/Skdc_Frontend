@@ -24,6 +24,9 @@ export default function Dashboard() {
 
   const [showNotif, setShowNotif] = useState(false);
   const notifRef = useRef(null);
+  const revenueText = Number.isFinite(todayRevenue)
+    ? todayRevenue.toLocaleString('en-IN', { style: 'currency', currency: 'INR' })
+    : '—';
 
   // Close notifications dropdown when clicking outside
   useEffect(() => {
@@ -155,12 +158,15 @@ export default function Dashboard() {
           <span className="metric-sub">Final reports released</span>
         </article>
         <article
+          className="revenue-card"
           onClick={() => setView('reports')}
           style={{ cursor: 'pointer' }}
           title="View today's revenue report"
         >
           <span className="metric-label">Today's Revenue</span>
-          <b className="metric-number">₹{Number(todayRevenue || 0).toFixed(2)}</b>
+          <b className="metric-number" style={{ '--amount-length': revenueText.length }}>
+            {revenueText}
+          </b>
           <span className="metric-sub">Today Revenue Report</span>
         </article>
       </section>

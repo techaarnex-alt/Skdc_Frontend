@@ -1,6 +1,29 @@
 export const STORAGE_KEY = 'skdc-pathology-workflow-v1';
 export const CATALOGUE_VERSION = 2;
 
+
+export const TEST_SAMPLE_TYPES = [
+  'Ascitic Fluid',
+  'Blood',
+  'Breath',
+  'Citrated Plasma',
+  'CSF',
+  'FNAC Aspirate',
+  'Gastric Biopsy',
+  'Milk',
+  'Plasma',
+  'Semen',
+  'Serum',
+  'Serum (Fasting, 8–12 hours)',
+  'Serum (Non-fasting / any time of day)',
+  'Skin Scraping',
+  'Sputum',
+  'Stool',
+  'Tissue Biopsy',
+  'Urine',
+  'Uterine Tissue',
+];
+
 export const SAMPLE_TYPES = [
   'Blood',
   'Body Fluid',

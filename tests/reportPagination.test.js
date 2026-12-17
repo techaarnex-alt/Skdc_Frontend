@@ -104,3 +104,19 @@ test('response merge preserves all distinct snapshot identifiers and updates by 
   const [updated] = normalizeReportItems([{ _id: 'row', resultFlag: '', resultDisplay: '4.0' }], previous);
   assert.deepEqual(updated,{ ...previous[0], resultFlag: '', resultDisplay: '4.0' });
 });
+
+test('publication IDs filter before grouping, preserve zero and leave editing and legacy reports intact', () => {
+  const tests = Array.from({ length: 20 }, (_, i) => ({
+    reportItemId: String(i), bookedServiceId: i < 10 ? 'first' : 'second', value: i < 5 ? i : '',
+  }));
+  const report = { status: 'Final', tests, bookedServices: [
+    { serviceId:'first', name:'First' }, { serviceId:'second', name:'Second' },
+  ] };
+  assert.equal(planReportPages(report).flatMap(page => page.rows).length, 20);
+  report.finalResultIds = ['0','1','2','3','4'];
+  const pages = planReportPages(report);
+  assert.deepEqual(pages.map(page => page.title), ['First']);
+  assert.deepEqual(pages[0].rows.map(entry => entry.row.value), [0,1,2,3,4]);
+  assert.equal(tests.length, 20);
+  assert.equal(planReportPages({ ...report, status:'Draft' }).flatMap(page => page.rows).length, 20);
+});

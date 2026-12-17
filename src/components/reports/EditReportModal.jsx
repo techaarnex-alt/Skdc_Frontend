@@ -1,10 +1,15 @@
+import WidalGrid from '../results/WidalGrid';
+import { widalGroups } from '../../utils/widal';
+import ResultForm from '../results/ResultForm';
+import { normalizeReportItems } from '../../utils/reportRows';
+import '../results/ResultEntry.css';
 import { api } from '../../api';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_TYPES } from '../../constants';
 import { patientName } from '../../utils/helpers';
 import { resolveReferenceRange } from '../../utils/genderReferenceRanges';
-import { LuSquarePen } from 'react-icons/lu';
+import { LuSquarePen, LuX } from 'react-icons/lu';
 import './EditReportModal.css';
 
 export default function EditReportModal({ report, patient, isOpen, onClose }) {
@@ -19,8 +24,9 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     tests: [],
   });
 
-  const { currentUser } = useApp();
-  const [reopenReason, setReopenReason] = useState('');
+  const { currentUser, finalise, syncSavedReport } = useApp();
+  const [reopened, setReopened] = useState(null);
+  const [modified, setModified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,6 +39,9 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         collectedOn: report.collectedOn || '',
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
+          widal: t.widal,
+          bookedServiceId: t.bookedServiceId,
+          parentPanelName: t.parentPanelName,
           name: t.name || '',
           value: t.value ?? '',
           unit: t.unit || '',
@@ -49,38 +58,73 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !reopened && !submitting) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, reopened, submitting]);
+
+  const requested = useRef(null);
+
+  const openDraft = draft => {
+    if (!Array.isArray(draft.items) || draft.status !== report.status) {
+      throw new Error('Report changed. Refresh and try again.');
+    }
+    if (draft.status !== 'Final') syncSavedReport(report.backendId || report.id, draft);
+    setReopened({ ...report, status: draft.status, version: draft.version,
+      isPartial: false, finalResultIds: undefined, finalisedAt: null,
+      reportedOn: draft.reportedOn, bookedServices: draft.bookedServices,
+      calculationInputs: draft.calculationInputs, hasCustomItemOrder: draft.hasCustomItemOrder,
+      tests: normalizeReportItems(draft.items) });
+  };
+
+  const canReopen = ['administrator', 'pathologist'].includes(currentUser?.role);
+  useEffect(() => {
+    if (!isOpen || !canReopen || report?.status !== 'Final' || requested.current === report) return;
+    // Opening or closing the editor must never change the published report.
+    requested.current = report;
+    setSubmitting(true);
+    api.getReport(report.backendId || report.id)
+      .then(openDraft)
+      .catch(err => setError(err.message || 'Could not open report for editing.'))
+      .finally(() => setSubmitting(false));
+  }, [isOpen, canReopen, report]);
 
   if (!isOpen || !report) return null;
+  if (reopened) return <div className="modal-backdrop">
+    <section role="dialog" aria-modal="true" aria-label="Edit report" className="modal-container result-entry-container"
+      style={{ width: '96vw', maxWidth: '1400px', maxHeight: '94vh', overflow: 'auto' }}>
+      <ResultForm report={reopened} patient={patient || report.patientSnapshot} onFinalise={finalise}
+        headerAction={
+          <div className="report-editor-toolbar">
+            <button type="button" aria-label="Close editor" title="Close editor" onClick={onClose}>
+              <LuX size={20} aria-hidden="true" />
+            </button>
+          </div>
+        } />
+    </section>
+  </div>;
 
   if (report.status === 'Final') {
-    const canReopen = ['administrator', 'pathologist'].includes(currentUser?.role);
-    return <div className="modal-backdrop"><section className="modal-container edit-report-modal p-4" role="dialog" aria-label="Reopen report">
-      <h2>Finalized report</h2>
-      {canReopen && <form className="grid gap-2" onSubmit={async (event) => {
-        event.preventDefault();
-        setSubmitting(true);
-        try {
-          await api.reopenReport(report.backendId || report.id, reopenReason);
-          window.location.reload();
-        } catch (err) { setError(err.message); }
-        finally { setSubmitting(false); }
-      }}>
-        <label>Clinical reason <textarea minLength={5} required value={reopenReason}
-          onChange={(event) => setReopenReason(event.target.value)} /></label>
-        <button type="submit" disabled={submitting}>Reopen for correction</button>
-      </form>}
-      {error && <p role="alert">{error}</p>}
-      <button type="button" onClick={onClose}>Close</button>
-    </section></div>;
+    const message = canReopen ? error : 'Only an administrator or pathologist can edit a finalized report.';
+    if (!message) return (
+      <div className="modal-backdrop">
+        <div className="report-editor-loader" role="status" aria-label="Loading report editor">
+          <span className="session-restoring-spinner" aria-hidden="true" />
+        </div>
+      </div>
+    );
+    return <div className="modal-backdrop">
+      <section role="dialog" aria-modal="true" aria-label="Edit report" className="modal-container edit-report-modal p-4">
+        <p role="alert">{message}</p>
+        <button type="button" onClick={onClose}>Close</button>
+      </section>
+    </div>;
   }
 
+  const grids = widalGroups(formData.tests, report.bookedServices);
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -104,13 +148,13 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         sampleType: formData.sampleType,
         reportedOn: formData.reportedOn.trim(),
         collectedOn: formData.collectedOn.trim(),
-        fee: Number(formData.fee),
+        ...(Number(formData.fee) !== Number(report.fee ?? 0) ? { fee: Number(formData.fee) } : {}),
         items: formData.tests
           .filter((t) => !t.formulaSnapshot && t.resultConfig?.control !== 'calculated')
           .map((t) => ({
             reportItemId: t.reportItemId,
             testName: t.name,
-            ...(!['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
+            ...(t.widal ? { widal: t.widal } : !['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
               ? { value: String(t.value ?? '').trim() }
               : {}),
             unit: String(t.unit ?? '').trim(),
@@ -157,7 +201,13 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
 
         {error && <div className="modal-error-banner">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="edit-report-form">
+        {!modified && <button type="button" disabled={submitting} onClick={async () => {
+          setSubmitting(true);
+          try { openDraft(await api.getReport(report.backendId || report.id)); }
+          catch (err) { setError(err.message); }
+          finally { setSubmitting(false); }
+        }}>Open result entry</button>}
+        <form onChange={() => setModified(true)} onSubmit={handleSubmit} className="edit-report-form">
           <div className="form-grid edit-report-meta-grid">
             <label>
               Report number
@@ -237,7 +287,15 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {formData.tests.map((test, index) => (
+                  {formData.tests.map((test, index) => {
+                    const grid = grids.get(test.reportItemId);
+                    if (grid) return grid.first ? (
+                      <tr key={test.reportItemId}><td colSpan={5}>
+                        <WidalGrid panel={grid.panel} onChange={(id, value) =>
+                          handleTestValueChange(formData.tests.findIndex(t => t.reportItemId === id), 'widal', value)} />
+                      </td></tr>
+                    ) : null;
+                    return (
                     <tr key={test.name || index}>
                       <td>
                         <b>{test.name}</b>
@@ -282,7 +340,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                         />
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

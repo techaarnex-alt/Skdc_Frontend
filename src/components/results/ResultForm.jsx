@@ -1,11 +1,21 @@
-import CalculationInputs from './subcomponents/CalculationInputs';
-import { api } from '../../api';
-import DynamicResultInput from './subcomponents/DynamicResultInput';
-import FormulaTooltip from './subcomponents/FormulaTooltip';
-import FormulaStatus from './subcomponents/FormulaStatus';
-import { normalizeReportItem } from '../../utils/reportRows';
-import { useCalculationPreview } from './useCalculationPreview';
-import React, { useState, useEffect, useMemo, useCallback, useRef, useId } from 'react';
+import WidalGrid from "./WidalGrid";
+import { widalGroups, widalValue, incompleteWidal } from "../../utils/widal";
+import CalculationInputs from "./subcomponents/CalculationInputs";
+import { api } from "../../api";
+import FormulaMappingReview from "../catalogue/FormulaMappingReview";
+import DynamicResultInput from "./subcomponents/DynamicResultInput";
+import FormulaTooltip from "./subcomponents/FormulaTooltip";
+import FormulaStatus from "./subcomponents/FormulaStatus";
+import { normalizeReportItem } from "../../utils/reportRows";
+import { useCalculationPreview } from "./useCalculationPreview";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useId,
+} from "react";
 import {
   // LuGripVertical,
   // LuArrowUp,
@@ -13,32 +23,58 @@ import {
   LuSave,
   LuCheck,
   LuCircleAlert,
+  LuLockKeyhole,
   LuEye,
   LuEyeOff,
-  LuLockKeyhole,
   LuX,
-} from 'react-icons/lu';
-import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
-import { isAbnormalResult, resolveReferenceRange } from '../../utils/genderReferenceRanges';
-import { useApp } from '../../context/AppContext';
+} from "react-icons/lu";
+import {
+  patientName,
+  date,
+  sortTestsByCatalogueOrder,
+} from "../../utils/helpers";
+import {
+  isAbnormalResult,
+  resolveReferenceRange,
+} from "../../utils/genderReferenceRanges";
+import { useApp } from "../../context/AppContext";
 
-export default function ResultForm({ report: originalReport, patient, onFinalise }) {
-  const { testGroups, reorderReportTests, syncSavedReport, currentUser } = useApp();
+export default function ResultForm({
+  report: originalReport,
+  patient,
+  onFinalise,
+  headerAction,
+}) {
+  const { testGroups, reorderReportTests, syncSavedReport, currentUser } =
+    useApp();
 
+  const [correctFinal, setCorrectFinal] = useState(
+    originalReport.status === "Final",
+  );
   const [appliedRows, setAppliedRows] = useState({});
-  const [calculationInputs, setCalculationInputs] = useState(originalReport.calculationInputs);
-  const [specimenRow, setSpecimenRow] = useState('');
+  const [calculationInputs, setCalculationInputs] = useState(
+    originalReport.calculationInputs,
+  );
+  const [specimenRow, setSpecimenRow] = useState("");
   const formulaDetailsGroup = useId();
-  const report = useMemo(() => ({
-    ...originalReport,
-    calculationInputs,
-    tests: originalReport.tests.map((row) => ({ ...row, ...appliedRows[row.reportItemId] })),
-  }), [originalReport, appliedRows, calculationInputs]);
+  const report = useMemo(
+    () => ({
+      ...originalReport,
+      correctFinal,
+      calculationInputs,
+      tests: originalReport.tests.map((row) => ({
+        ...row,
+        ...appliedRows[row.reportItemId],
+      })),
+    }),
+    [originalReport, appliedRows, calculationInputs, correctFinal],
+  );
 
   const applyServerRows = (items) => {
     setAppliedRows((previous) => {
       const next = { ...previous };
-      for (const item of items) next[item._id] = normalizeReportItem(item, previous[item._id]);
+      for (const item of items)
+        next[item._id] = normalizeReportItem(item, previous[item._id]);
       return next;
     });
   };
@@ -50,7 +86,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     const rawTests = report.tests || [];
     if (report.hasCustomItemOrder) {
       return [...rawTests].sort(
-        (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)
+        (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0),
       );
     }
     return sortTestsByCatalogueOrder(rawTests, testGroups);
@@ -62,8 +98,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     if (report.hasCustomItemOrder) {
       setOrderedRows(
         [...rawTests].sort(
-          (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)
-        )
+          (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0),
+        ),
       );
     } else {
       setOrderedRows(sortTestsByCatalogueOrder(rawTests, testGroups));
@@ -77,45 +113,63 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     (report.tests || []).forEach((t) => {
       const key = t.reportItemId || t.name;
       initial[key] = {
-        value: t.value ?? '',
-        optionIds: Array.isArray(t.selectedOptions) && t.selectedOptions.length > 0
-          ? t.selectedOptions.map((item) => item.id)
-          : (['select', 'radio', 'multi-select'].includes(t.resultConfig?.control) ? [] : undefined),
-        remark: t.remark ?? '',
+        widal: t.widal,
+        value: t.value ?? "",
+        optionIds:
+          Array.isArray(t.selectedOptions) && t.selectedOptions.length > 0
+            ? t.selectedOptions.map((item) => item.id)
+            : ["select", "radio", "multi-select"].includes(
+                  t.resultConfig?.control,
+                )
+              ? []
+              : undefined,
+        remark: t.remark ?? "",
       };
     });
     return initial;
   });
 
   const [draftVersion, setDraftVersion] = useState(report.version);
-  const [draftMessage, setDraftMessage] = useState('');
-  const [draftError, setDraftError] = useState('');
+  const [draftMessage, setDraftMessage] = useState("");
+  const [draftError, setDraftError] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
+  const [allowPartial, setAllowPartial] = useState(false);
+  const [finalising, setFinalising] = useState(false);
+  const dialogRef = useRef(null);
+  const submitRef = useRef(null);
   const [showFinaliseDialog, setShowFinaliseDialog] = useState(false);
-  const [finalisationPassword, setFinalisationPassword] = useState('');
-  const [finaliseDialogError, setFinaliseDialogError] = useState('');
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const resultFormRef = useRef(null);
-  const finalisePasswordInputRef = useRef(null);
-  const canLoadApprovedFormulas = ['administrator', 'pathologist', 'technician'].includes(currentUser?.role);
-  const canFinalize = ['administrator', 'pathologist'].includes(currentUser?.role);
-  const preview = useCalculationPreview(report, valuesMap);
+  const passwordRef = useRef(null);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const canLoadApprovedFormulas = [
+    "administrator",
+    "pathologist",
+    "technician",
+  ].includes(currentUser?.role);
+  const canFinalize = ["administrator", "pathologist"].includes(
+    currentUser?.role,
+  );
+  const preview = useCalculationPreview(report, valuesMap, draftVersion);
   const [formulaPreviews, setFormulaPreviews] = useState({});
-  const [formulaPreviewError, setFormulaPreviewError] = useState('');
+  const [formulaPreviewError, setFormulaPreviewError] = useState("");
   useEffect(() => {
     const id = originalReport.backendId || originalReport.id;
     if (!id) return;
     const controller = new AbortController();
     // StrictMode cleans up its first effect before the scheduled request begins.
     const timer = setTimeout(() => {
-      api.reportFormulaPreviews(id, controller.signal).then((records) => {
-        if (!controller.signal.aborted) {
-          setFormulaPreviews(records);
-          setFormulaPreviewError('');
-        }
-      }).catch((error) => {
-        if (!controller.signal.aborted) setFormulaPreviewError(error.message);
-      });
+      api
+        .reportFormulaPreviews(id, controller.signal)
+        .then((records) => {
+          if (!controller.signal.aborted) {
+            setFormulaPreviews(records);
+            setFormulaPreviewError("");
+          }
+        })
+        .catch((error) => {
+          if (!controller.signal.aborted) setFormulaPreviewError(error.message);
+        });
     }, 0);
     return () => {
       clearTimeout(timer);
@@ -138,7 +192,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
   // const [dragOverIndex, setDragOverIndex] = useState(null);
   const [isDirtyOrder, setIsDirtyOrder] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
-  const [orderError, setOrderError] = useState('');
+  const [orderError, setOrderError] = useState("");
   const [orderSuccess, setOrderSuccess] = useState(false);
 
   /*
@@ -198,7 +252,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
 
   const handleSaveOrder = async () => {
     setSavingOrder(true);
-    setOrderError('');
+    setOrderError("");
     setOrderSuccess(false);
     try {
       const orderedItemIds = orderedRows
@@ -206,12 +260,14 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         .filter(Boolean);
 
       if (orderedItemIds.length !== orderedRows.length) {
-        throw new Error('Some investigations are missing report item IDs. Please save or refresh.');
+        throw new Error(
+          "Some investigations are missing report item IDs. Please save or refresh.",
+        );
       }
 
       const ordered = await reorderReportTests(
         report.backendId || report.id || report.number,
-        orderedItemIds
+        orderedItemIds,
       );
       setDraftVersion(ordered?.version);
       setSavingOrder(false);
@@ -220,180 +276,337 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
       setTimeout(() => setOrderSuccess(false), 3500);
     } catch (err) {
       setSavingOrder(false);
-      setOrderError(err.message || 'Failed to save investigation order. Please retry.');
+      setOrderError(
+        err.message || "Failed to save investigation order. Please retry.",
+      );
     }
   };
 
-  const observations = () => orderedRows.map((test) => {
+  const observations = () =>
+    orderedRows.map((test) => {
       const key = test.reportItemId || test.name;
       const vals = valuesMap[key] || {};
       return {
         ...test,
-        value: vals.value !== undefined ? String(vals.value) : String(test.value ?? ''),
+        widal: vals.widal,
+        value: vals.widal
+          ? widalValue(vals.widal)
+          : vals.value !== undefined
+            ? String(vals.value)
+            : String(test.value ?? ""),
         optionIds: vals.optionIds,
-        override: vals.override?.value && vals.override?.reason ? vals.override : undefined,
-        remark: vals.remark !== undefined ? vals.remark : (test.remark ?? ''),
+        override:
+          vals.override?.value || vals.override?.restore
+            ? vals.override
+            : undefined,
+        remark: vals.remark !== undefined ? vals.remark : (test.remark ?? ""),
       };
     });
+  const services = report.bookedServices || [];
+  const grids = widalGroups(observations(), services);
+  const parentName = (row) =>
+    services.find((service) => service.serviceId === row.bookedServiceId)
+      ?.name || row.parentPanelName;
+  const investigationNames = [
+    ...new Set(
+      (services.length
+        ? services.map((service) => service.name)
+        : orderedRows.map((row) => parentName(row) || row.name)
+      ).filter(Boolean),
+    ),
+  ];
+  const missing = observations().filter((row) => {
+    if (row.formulaSnapshot || row.resultConfig?.control === "calculated") {
+      return !String(preview[row.reportItemId]?.value ?? "").trim();
+    }
+    return row.optionIds ? !row.optionIds.length : !row.value.trim();
+  });
+  const warnPartial = allowPartial && missing.length > 0;
   const handleSubmit = (event) => {
     event.preventDefault();
-    setDraftError('');
-    setFinalisationPassword('');
-    setFinaliseDialogError('');
+    if (finalising || showFinaliseDialog) return;
+    if (incompleteWidal(grids))
+      return setDraftError(
+        "Complete all Widal dilutions and select the result before finalising.",
+      );
+    if (missing.length === orderedRows.length)
+      return setDraftError("Enter at least one observed result.");
+    if (!allowPartial && missing.some((row) => !row.optional)) {
+      return setDraftError(
+        "Complete all required results and review calculations before finalising.",
+      );
+    }
+    setDraftError("");
     setShowFinaliseDialog(true);
+    setPasswordVisible(false);
+    setPasswordError("");
   };
 
   const closeFinaliseDialog = () => {
+    dialogRef.current?.close();
+    submitRef.current?.focus();
     setShowFinaliseDialog(false);
-    setFinalisationPassword('');
-    setFinaliseDialogError('');
-    setIsPasswordVisible(false);
   };
 
-  const confirmFinalisation = () => {
-    if (finalisationPassword !== 'SKDC@2027') {
-      setFinaliseDialogError('Incorrect password. The report has not been finalised.');
-      finalisePasswordInputRef.current?.focus();
+  const confirmFinalisation = async () => {
+    if (finalising) return;
+    if (!passwordRef.current.value) {
+      setPasswordError("Enter the finalisation password.");
+      passwordRef.current.focus();
       return;
     }
     const formEvent = {
       preventDefault: () => {},
       currentTarget: resultFormRef.current,
     };
-    setDraftError('');
-    closeFinaliseDialog();
-    onFinalise(
-      { ...report, version: draftVersion, tests: observations() },
-      formEvent,
-      finalisationPassword
-    );
+    setDraftError("");
+    setFinalising(true);
+    setPasswordVisible(false);
+    try {
+      const outcome = await onFinalise(
+        { ...report, version: draftVersion, tests: observations() },
+        formEvent,
+        allowPartial,
+        warnPartial,
+        passwordRef.current.value,
+      );
+      if (outcome?.passwordError && passwordRef.current) {
+        passwordRef.current.value = "";
+        setPasswordError(outcome.passwordError);
+        passwordRef.current.focus();
+        return;
+      }
+      closeFinaliseDialog();
+    } finally {
+      setFinalising(false);
+    }
   };
 
   useEffect(() => {
-    if (!showFinaliseDialog) return undefined;
-    const focusTimer = window.setTimeout(() => finalisePasswordInputRef.current?.focus(), 0);
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') closeFinaliseDialog();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    if (showFinaliseDialog) {
+      dialogRef.current.showModal();
+      passwordRef.current?.focus();
+    }
   }, [showFinaliseDialog]);
+  const [mappingIssues, setMappingIssues] = useState({});
   const attemptedFormulaLoad = useRef(false);
-  const applyApprovedFormulas = useCallback(async (refreshStale = false) => {
-    setSavingDraft(true);
-    setDraftMessage('');
-    setDraftError('');
-    try {
-      const result = await api.applyApprovedFormulas(report.backendId || report.id, draftVersion, refreshStale);
-      setDraftVersion(result.version);
-      if (result.applied) {
-        applyServerRows(result.items);
-        syncSavedReport?.(report.backendId || report.id, { version: result.version, items: result.items });
+  const applyApprovedFormulas = useCallback(
+    async (refreshStale = false) => {
+      setSavingDraft(true);
+      setDraftMessage("");
+      setDraftError("");
+      try {
+        const preserveItemIds = report.tests
+          .filter((row) => {
+            const input = valuesMap[row.reportItemId];
+            return (
+              row.reportItemId &&
+              (input?.override ||
+                input?.optionIds?.length ||
+                String(input?.value ?? "").trim())
+            );
+          })
+          .map((row) => row.reportItemId);
+        const result = await api.applyApprovedFormulas(
+          report.backendId || report.id,
+          draftVersion,
+          refreshStale,
+          preserveItemIds,
+          correctFinal,
+        );
+        if (correctFinal && result.status === "Draft") {
+          setCorrectFinal(false);
+          syncSavedReport?.(report.backendId || report.id, result);
+        }
+        setMappingIssues(result.issues || {});
+        setDraftVersion(result.version);
+        if (result.applied) {
+          applyServerRows(result.items);
+          if (!correctFinal)
+            syncSavedReport?.(report.backendId || report.id, {
+              version: result.version,
+              items: result.items,
+            });
+        }
+        setDraftMessage(
+          Object.keys(result.issues || {}).length
+            ? "Some parameters still need formula review. See the affected rows."
+            : result.applied
+              ? "Approved formulas loaded."
+              : refreshStale
+                ? "No eligible blank formula rows to refresh."
+                : "",
+        );
+      } catch (error) {
+        setDraftError(error.message);
+      } finally {
+        setSavingDraft(false);
       }
-      setDraftMessage(result.applied ? 'Approved formulas loaded.' : refreshStale ? 'No eligible blank formula rows to refresh.' : '');
-    } catch (error) { setDraftError(error.message); }
-    finally { setSavingDraft(false); }
-  }, [report.backendId, report.id, draftVersion, syncSavedReport]);
+    },
+    [report, valuesMap, draftVersion, syncSavedReport],
+  );
 
   useEffect(() => {
-    if (!canLoadApprovedFormulas || !draftVersion || attemptedFormulaLoad.current ||
-        !originalReport.tests.some((row) => row.formulaSnapshot || (!row.resultConfig && !String(row.value ?? '').trim()))) return;
+    if (
+      originalReport.status === "Final" ||
+      !canLoadApprovedFormulas ||
+      !draftVersion ||
+      attemptedFormulaLoad.current ||
+      !originalReport.tests.some(
+        (row) => row.formulaSnapshot || !String(row.value ?? "").trim(),
+      )
+    )
+      return;
     attemptedFormulaLoad.current = true;
     applyApprovedFormulas();
-  }, [applyApprovedFormulas, canLoadApprovedFormulas, draftVersion, originalReport.tests]);
+  }, [
+    applyApprovedFormulas,
+    canLoadApprovedFormulas,
+    draftVersion,
+    originalReport.tests,
+  ]);
 
   const saveDraft = async () => {
     setSavingDraft(true);
-    setDraftMessage('');
-    setDraftError('');
+    setDraftMessage("");
+    setDraftError("");
     try {
-      const updated = await api.saveResults(report.backendId || report.id, observations().map((row) => ({
-        reportItemId: row.reportItemId,
-        testName: row.name,
-        remark: row.remark,
-        ...((row.formulaSnapshot || row.resultConfig?.control === 'calculated')
-          ? (row.override ? { override: row.override } : {})
-          : row.optionIds ? { optionIds: row.optionIds } : { value: row.value }),
-      })), draftVersion);
+      const updated = await api.saveResults(
+        report.backendId || report.id,
+        observations().map((row) => ({
+          reportItemId: row.reportItemId,
+          testName: row.name,
+          remark: row.remark,
+          ...(row.formulaSnapshot || row.resultConfig?.control === "calculated"
+            ? row.override
+              ? { override: row.override }
+              : {}
+            : row.widal
+              ? { widal: row.widal }
+              : row.optionIds
+                ? { optionIds: row.optionIds }
+                : { value: row.value }),
+        })),
+        draftVersion,
+        correctFinal,
+      );
+      setCorrectFinal(false);
       setDraftVersion(updated.version);
       applyServerRows(updated.items);
-      setCalculationInputs(updated.calculationInputs ?? report.calculationInputs);
+      setValuesMap((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([id, fields]) => [
+            id,
+            fields.override === valuesMap[id]?.override
+              ? { ...fields, override: undefined }
+              : fields,
+          ]),
+        ),
+      );
+      setCalculationInputs(
+        updated.calculationInputs ?? report.calculationInputs,
+      );
       syncSavedReport?.(report.backendId || report.id, updated);
       const discrepancies = updated.items.filter((item) => {
         const local = preview[item._id];
-        return local?.calculation?.status === 'CALCULATED' && !valuesMap[item._id]?.override?.value &&
-          (item.calculation?.status !== 'CALCULATED' || item.value !== local.value);
+        return (
+          local?.calculation?.status === "CALCULATED" &&
+          !valuesMap[item._id]?.override?.value &&
+          (item.calculation?.status !== "CALCULATED" ||
+            item.value !== local.value)
+        );
       });
-      setDraftMessage(discrepancies.length
-        ? 'Draft saved with backend results. Review calculation differences for ' + discrepancies.map((item) => item.testNameSnapshot).join(', ') + '.'
-        : 'Draft results saved.');
-    } catch (error) { setDraftError(error.message || 'Could not save draft results.'); }
-    finally { setSavingDraft(false); }
+      setDraftMessage(
+        discrepancies.length
+          ? "Draft saved with backend results. Review calculation differences for " +
+              discrepancies.map((item) => item.testNameSnapshot).join(", ") +
+              "."
+          : "Draft results saved.",
+      );
+    } catch (error) {
+      setDraftError(error.message || "Could not save draft results.");
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   return (
-    <form ref={resultFormRef} className="panel result-form" onSubmit={handleSubmit}>
+    <form
+      onInvalid={(event) => setDraftError(event.target.validationMessage)}
+      ref={resultFormRef}
+      className="panel result-form"
+      onSubmit={handleSubmit}
+    >
       <header>
         <div>
           <h2>
             {report.number} · {patientName(patient)}
           </h2>
-          <p>{orderedRows.map((test) => test.name).join(', ')}</p>
+          <p>{investigationNames.join(", ")}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           {report.hasCustomItemOrder && (
             <span
               style={{
-                fontSize: '11px',
+                fontSize: "11px",
                 fontWeight: 650,
-                color: '#15803d',
-                background: '#dcfce7',
-                padding: '3px 8px',
-                borderRadius: '4px',
+                color: "#15803d",
+                background: "#dcfce7",
+                padding: "3px 8px",
+                borderRadius: "4px",
               }}
             >
               Custom Order Saved
             </span>
           )}
-          <span className="status draft">Draft</span>
+          <div className={headerAction ? "report-editor-status" : undefined}>
+            {headerAction}
+            <span className="status draft">
+              {correctFinal ? "Editing final report" : "Draft"}
+            </span>
+          </div>
         </div>
       </header>
 
       {/* Reorder Toolbar */}
       {(isDirtyOrder || savingOrder || orderError || orderSuccess) && (
-      <div className="result-order-toolbar">
-        {/* <p className="reorder-instructions">
+        <div className="result-order-toolbar">
+          {/* <p className="reorder-instructions">
           <LuGripVertical /> Drag rows to adjust investigation sequence for results and report.
         </p> */}
-        <div className="order-actions-group">
-          {orderSuccess && (
-            <span style={{ fontSize: '12px', color: '#15803d', fontWeight: 600 }}>
-              <LuCheck style={{ verticalAlign: 'middle', marginRight: '4px' }} /> Order saved!
-            </span>
-          )}
-          {/* Show the save button only while there are order changes or a save is in progress. */}
-          {(isDirtyOrder || savingOrder || orderError) && (
-            <button
-              type="button"
-              className={`save-order-btn ${isDirtyOrder ? 'is-dirty' : ''}`}
-              onClick={handleSaveOrder}
-              disabled={savingOrder}
-              title="Save changes to database"
-            >
-              <LuSave /> {savingOrder ? 'Saving Order...' : 'Save New Order'}
-            </button>
-          )}
+          <div className="order-actions-group">
+            {orderSuccess && (
+              <span
+                style={{ fontSize: "12px", color: "#15803d", fontWeight: 600 }}
+              >
+                <LuCheck
+                  style={{ verticalAlign: "middle", marginRight: "4px" }}
+                />{" "}
+                Order saved!
+              </span>
+            )}
+            {/* Show the save button only while there are order changes or a save is in progress. */}
+            {(isDirtyOrder || savingOrder || orderError) && (
+              <button
+                type="button"
+                className={`save-order-btn ${isDirtyOrder ? "is-dirty" : ""}`}
+                onClick={handleSaveOrder}
+                disabled={savingOrder}
+                title="Save changes to database"
+              >
+                <LuSave /> {savingOrder ? "Saving Order..." : "Save New Order"}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
       )}
 
       {orderError && (
         <div className="reorder-error-banner" role="alert">
           <span>
-            <LuCircleAlert style={{ verticalAlign: 'middle', marginRight: '6px' }} />
+            <LuCircleAlert
+              style={{ verticalAlign: "middle", marginRight: "6px" }}
+            />
             {orderError}
           </span>
           <button
@@ -408,20 +621,53 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
 
       {orderSuccess && (
         <div className="reorder-success-banner" role="status">
-          <LuCheck /> Investigation order updated successfully. This sequence will appear in Result Entry and the generated report / PDF.
+          <LuCheck /> Investigation order updated successfully. This sequence
+          will appear in Result Entry and the generated report / PDF.
         </div>
       )}
 
-      <CalculationInputs reportId={report.backendId || report.id} rows={report.tests} version={draftVersion} busy={savingDraft} preview={preview} canResolve={canFinalize}
-        bookedServices={report.bookedServices} evidence={report.calculationInputs}
-        selection={specimenRow} setSelection={setSpecimenRow}
+      {canFinalize && draftVersion && (
+        <details className="my-3 rounded border p-3">
+          <summary className="cursor-pointer font-semibold">
+            Set up automatic calculations for this report
+          </summary>
+          <p className="py-2 text-sm">
+            Approval enables these mappings for the laboratory. Only eligible
+            blank rows will update here.
+          </p>
+          <FormulaMappingReview
+            key={report.backendId || report.id}
+            reportRows={report.tests}
+            saving={savingDraft}
+            onApply={() => applyApprovedFormulas(true)}
+          />
+        </details>
+      )}
+      <CalculationInputs
+        correctFinal={correctFinal}
+        reportId={report.backendId || report.id}
+        rows={report.tests}
+        version={draftVersion}
+        busy={savingDraft}
+        preview={preview}
+        canResolve={canFinalize}
+        bookedServices={report.bookedServices}
+        evidence={report.calculationInputs}
+        selection={specimenRow}
+        setSelection={setSpecimenRow}
         onSaved={(updated) => {
+          setCorrectFinal(false);
           setDraftVersion(updated.version);
           applyServerRows(updated.items);
-          setCalculationInputs(updated.calculationInputs ?? report.calculationInputs);
+          setCalculationInputs(
+            updated.calculationInputs ?? report.calculationInputs,
+          );
           syncSavedReport?.(report.backendId || report.id, updated);
-        }} />
-      {(preview.error || formulaPreviewError) && <p role="alert">{preview.error || formulaPreviewError}</p>}
+        }}
+      />
+      {(preview.error || formulaPreviewError) && (
+        <p role="alert">{preview.error || formulaPreviewError}</p>
+      )}
       <div className="table-scroll">
         <table className="app-table result-table clinical-result-table">
           <thead>
@@ -438,21 +684,56 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
           <tbody>
             {orderedRows.map((test, index) => {
               const rowKey = test.reportItemId || test.name;
+              const grid = grids.get(rowKey);
+              if (grid)
+                return grid.first ? (
+                  <tr key={rowKey}>
+                    <td colSpan={7}>
+                      <WidalGrid
+                        panel={grid.panel}
+                        onChange={(key, value) =>
+                          updateFieldValue(key, "widal", value)
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : null;
               const currentVals = valuesMap[rowKey] || {
-                value: test.value ?? '',
-                remark: test.remark ?? '',
+                value: test.value ?? "",
+                remark: test.remark ?? "",
               };
-              const calculated = preview[rowKey];
+              const calculated =
+                mappingIssues[rowKey] &&
+                preview[rowKey]?.calculation?.status === "DISABLED"
+                  ? {
+                      value: "",
+                      calculation: {
+                        status: "DISABLED",
+                        message: mappingIssues[rowKey],
+                      },
+                    }
+                  : preview[rowKey];
               const rangeContext = { patient, report };
-              const abnormal = !test.formulaSnapshot && Array.isArray(currentVals.optionIds)
-                ? Boolean(test.resultConfig?.options.some((item) =>
-                  currentVals.optionIds.includes(item.id) && item.interpretation === 'abnormal'))
-                : isAbnormalResult(test, {
-                  ...rangeContext,
-                  value: test.formulaSnapshot ? calculated?.value : currentVals.value,
-                  live: true,
-                });
-              const referenceRange = resolveReferenceRange(test, rangeContext).range;
+              const abnormal =
+                !test.formulaSnapshot && Array.isArray(currentVals.optionIds)
+                  ? Boolean(
+                      test.resultConfig?.options.some(
+                        (item) =>
+                          currentVals.optionIds.includes(item.id) &&
+                          item.interpretation === "abnormal",
+                      ),
+                    )
+                  : isAbnormalResult(test, {
+                      ...rangeContext,
+                      value: test.formulaSnapshot
+                        ? calculated?.value
+                        : currentVals.value,
+                      live: true,
+                    });
+              const referenceRange = resolveReferenceRange(
+                test,
+                rangeContext,
+              ).range;
               const options = test.legacyResultOptions || [];
 
               return (
@@ -488,9 +769,9 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                       </div> */}
                     </div>
                   </td>
-                  <td>
-                    <b className={test.parentPanelName || test.testType === 'multi_parameter' ? 'pl-3' : ''}>{test.name}</b>
-                    {test.parentPanelName && (
+                  {/* <td>
+                    <b className={parentName(test) || test.testType === 'multi_parameter' ? 'pl-3' : ''}>{test.name}</b>
+                    {parentName(test) && (
                       <span
                         style={{
                           display: 'inline-block',
@@ -503,7 +784,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           fontWeight: 600,
                         }}
                       >
-                        {test.parentPanelName}
+                        {parentName(test)}
                       </span>
                     )}
                     {test.category && (
@@ -511,76 +792,174 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                         {test.category}
                       </small>
                     )}
-                  </td>
-                  <td><FormulaTooltip group={formulaDetailsGroup} snapshot={test.formulaSnapshot || formulaPreviews[rowKey]} calculation={calculated?.calculation} canEdit={['administrator', 'pathologist'].includes(currentUser?.role)} /></td>
+                  </td> */}
                   <td>
-                    <div className={`result-observed-field${abnormal ? ' is-abnormal' : ''}`}>
+                    <b>{test.name}</b>
+                    {(test.category || parentName(test)) && (
+                      <small className="result-test-category">
+                        {[test.category, parentName(test)]
+                          .filter(Boolean)
+                          .join(" : ")}
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    <FormulaTooltip
+                      row={test}
+                      group={formulaDetailsGroup}
+                      snapshot={test.formulaSnapshot || formulaPreviews[rowKey]}
+                      calculation={calculated?.calculation}
+                      canEdit={["administrator", "pathologist"].includes(
+                        currentUser?.role,
+                      )}
+                    />
+                  </td>
+                  <td>
+                    <div
+                      className={`result-observed-field${abnormal ? " is-abnormal" : ""}`}
+                    >
                       {test.resultConfig || test.formulaSnapshot ? (
-                        <DynamicResultInput test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
-                          optionIds={currentVals.optionIds} onValue={(value) => updateFieldValue(rowKey, 'value', value)}
-                          onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids)} />
-                      ) : test.testType === 'document' || test.inputType === 'multiline' ? (
+                        <DynamicResultInput
+                          allowPartial={allowPartial}
+                          test={test}
+                          value={
+                            test.formulaSnapshot
+                              ? calculated?.value
+                              : currentVals.value
+                          }
+                          optionIds={currentVals.optionIds}
+                          onValue={(value) =>
+                            updateFieldValue(rowKey, "value", value)
+                          }
+                          onOptions={(ids) =>
+                            updateFieldValue(rowKey, "optionIds", ids)
+                          }
+                        />
+                      ) : test.testType === "document" ||
+                        test.inputType === "multiline" ? (
                         <textarea
                           name={rowKey}
                           data-report-item-id={test.reportItemId}
-                          aria-label={test.name + ' result'}
+                          aria-label={test.name + " result"}
                           value={currentVals.value}
                           rows={3}
                           onChange={(e) =>
-                            updateFieldValue(rowKey, 'value', e.target.value)
+                            updateFieldValue(rowKey, "value", e.target.value)
                           }
                           placeholder="Enter narrative findings..."
-                          style={{ width: '100%', fontSize: '12px', padding: '6px' }}
-                          required={!test.optional}
+                          style={{
+                            width: "100%",
+                            fontSize: "12px",
+                            padding: "6px",
+                          }}
+                          required={!allowPartial && !test.optional}
                         />
                       ) : options.length ? (
                         <select
                           name={rowKey}
                           data-report-item-id={test.reportItemId}
-                          aria-label={test.name + ' result'}
+                          aria-label={test.name + " result"}
                           value={currentVals.value}
-                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
-                          required={!test.optional}
+                          onChange={(e) =>
+                            updateFieldValue(rowKey, "value", e.target.value)
+                          }
+                          required={!allowPartial && !test.optional}
                         >
                           <option value="">Select result</option>
-                          {currentVals.value && !options.includes(currentVals.value) && (
-                            <option value={currentVals.value}>{currentVals.value}</option>
-                          )}
-                          {options.map((option) => <option key={option}>{option}</option>)}
+                          {currentVals.value &&
+                            !options.includes(currentVals.value) && (
+                              <option value={currentVals.value}>
+                                {currentVals.value}
+                              </option>
+                            )}
+                          {options.map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
                         </select>
                       ) : (
                         <input
                           name={rowKey}
                           data-report-item-id={test.reportItemId}
-                          aria-label={test.name + ' result'}
+                          aria-label={test.name + " result"}
                           value={currentVals.value}
                           onChange={(e) =>
-                            updateFieldValue(rowKey, 'value', e.target.value)
+                            updateFieldValue(rowKey, "value", e.target.value)
                           }
                           placeholder="Enter result"
-                          required={!test.optional}
+                          required={!allowPartial && !test.optional}
                         />
                       )}
                     </div>
-                    <FormulaStatus test={test} calculation={calculated?.calculation} onReviewSpecimen={() => {
-                      setSpecimenRow(test.reportItemId);
-                      const details = document.getElementById('calculation-specimen-details');
-                      details?.scrollIntoView({ block: 'nearest' });
-                    }} />
-                    {test.formulaSnapshot?.definition && ['administrator', 'pathologist'].includes(currentUser?.role) &&
-                      <details className="mt-1 text-xs">
-                        <summary>Manual override</summary>
-                        <input aria-label="Override value" value={currentVals.override?.value || ''}
-                          onChange={(event) => updateFieldValue(rowKey, 'override', { ...currentVals.override, value: event.target.value })} />
-                        <input aria-label="Override reason" placeholder="Reason (required)" minLength={5}
-                          required={Boolean(currentVals.override?.value)} value={currentVals.override?.reason || ''}
-                          onChange={(event) => updateFieldValue(rowKey, 'override', { ...currentVals.override, reason: event.target.value })} />
-                      </details>}
+                    <FormulaStatus
+                      test={test}
+                      formulaPreview={formulaPreviews[rowKey]}
+                      calculation={calculated?.calculation}
+                      onReviewSpecimen={() => {
+                        setSpecimenRow(test.reportItemId);
+                        const details = document.getElementById(
+                          "calculation-specimen-details",
+                        );
+                        details?.scrollIntoView({ block: "nearest" });
+                      }}
+                    />
+                    {test.formulaSnapshot?.definition &&
+                      ["administrator", "pathologist"].includes(
+                        currentUser?.role,
+                      ) && (
+                        <details className="mt-1 text-xs">
+                          <summary>Manual override</summary>
+                          {test.calculationOverride && (
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(currentVals.override?.restore)}
+                                onChange={(event) =>
+                                  updateFieldValue(
+                                    rowKey,
+                                    "override",
+                                    event.target.checked
+                                      ? { restore: true, reason: "" }
+                                      : undefined,
+                                  )
+                                }
+                              />
+                              Restore automatic calculation on save
+                            </label>
+                          )}
+                          <input
+                            disabled={currentVals.override?.restore}
+                            aria-label="Override value"
+                            value={currentVals.override?.value || ""}
+                            onChange={(event) =>
+                              updateFieldValue(rowKey, "override", {
+                                ...currentVals.override,
+                                value: event.target.value,
+                              })
+                            }
+                          />
+                          <input
+                            aria-label="Override reason"
+                            placeholder="Reason (required)"
+                            minLength={5}
+                            required={Boolean(
+                              currentVals.override?.value ||
+                              currentVals.override?.restore,
+                            )}
+                            value={currentVals.override?.reason || ""}
+                            onChange={(event) =>
+                              updateFieldValue(rowKey, "override", {
+                                ...currentVals.override,
+                                reason: event.target.value,
+                              })
+                            }
+                          />
+                        </details>
+                      )}
                   </td>
                   <td>
                     <input
                       name={`${rowKey}-unit`}
-                      value={test.unit || ''}
+                      value={test.unit || ""}
                       placeholder="Unit"
                       disabled
                       title="Unit is configured in test catalogue"
@@ -600,7 +979,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                       name={`${rowKey}-remark`}
                       value={currentVals.remark}
                       onChange={(e) =>
-                        updateFieldValue(rowKey, 'remark', e.target.value)
+                        updateFieldValue(rowKey, "remark", e.target.value)
                       }
                       placeholder="Optional remark"
                     />
@@ -614,40 +993,40 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
 
       <footer
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
         }}
       >
         <div
           style={{
-            display: 'flex',
-            gap: '16px',
-            alignItems: 'center',
-            flexWrap: 'wrap',
+            display: "flex",
+            gap: "16px",
+            alignItems: "center",
+            flexWrap: "wrap",
           }}
         >
           <label
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '12px',
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "12px",
               fontWeight: 750,
-              color: '#475569',
+              color: "#475569",
             }}
           >
-            Reported on:{' '}
+            Reported on:{" "}
             <input
               name="reportedOn"
               defaultValue={report.reportedOn || date()}
               style={{
-                width: '110px',
-                padding: '6px 8px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
+                width: "110px",
+                padding: "6px 8px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5e1",
               }}
             />
           </label>
@@ -659,82 +1038,175 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         <div className="flex flex-wrap gap-2">
           {draftError && <p role="alert">{draftError}</p>}
           {draftMessage && <p role="status">{draftMessage}</p>}
-          {canLoadApprovedFormulas && report.tests.some((row) => (row.formulaSnapshot || row.resultConfig?.control === 'calculated') && !String(row.value ?? '').trim()) &&
-            <button type="button" disabled={savingDraft} onClick={() => applyApprovedFormulas(true)}>Refresh approved formulas on blank rows</button>}
-          <button type="button" disabled={savingDraft} onClick={saveDraft}>Save draft</button>
-          {canFinalize && <button type="submit" disabled={savingDraft}>Finalise report</button>}
+          {canLoadApprovedFormulas && (
+            <button
+              type="button"
+              disabled={savingDraft}
+              onClick={() => applyApprovedFormulas(true)}
+            >
+              Apply Approved Formulas
+            </button>
+          )}
+          <button type="button" disabled={savingDraft} onClick={saveDraft}>
+            Save draft
+          </button>
+          {canFinalize && (
+            <>
+              <label className="partial-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={allowPartial}
+                  onChange={(event) => {
+                    setAllowPartial(event.target.checked);
+                    setDraftError("");
+                  }}
+                />
+                Allow partial report
+              </label>
+              <button
+                ref={submitRef}
+                type="submit"
+                disabled={savingDraft || finalising}
+              >
+                Finalise report
+              </button>
+            </>
+          )}
         </div>
       </footer>
 
       {showFinaliseDialog && (
-        <div
-          className="finalise-dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeFinaliseDialog();
+        <dialog
+          ref={dialogRef}
+          className="result-confirmation"
+          aria-labelledby="finalise-dialog-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!finalising) closeFinaliseDialog();
           }}
         >
           <section
             className="finalise-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="finalise-dialog-title"
-            aria-describedby="finalise-dialog-description"
+            data-confirmation={warnPartial ? "partial" : "complete"}
           >
             <button
               className="finalise-dialog-close"
               type="button"
+              disabled={finalising}
               onClick={closeFinaliseDialog}
               aria-label="Close finalise report dialog"
             >
               <LuX aria-hidden="true" />
             </button>
-            <div className="finalise-dialog-icon" aria-hidden="true"><LuLockKeyhole /></div>
-            <h3 id="finalise-dialog-title">Finalise report</h3>
-            <p id="finalise-dialog-description">
-              Enter the authorisation password to lock this report and prepare it for printing.
-            </p>
-            <label className="finalise-password-label" htmlFor="finalise-password">
-              Finalisation password
+            <div className="finalise-dialog-icon" aria-hidden="true">
+              <LuLockKeyhole />
+            </div>
+            <h3 id="finalise-dialog-title">
+              {warnPartial ? "Finalise partial report?" : "Finalise report"}
+            </h3>
+            {warnPartial && (
+              <div className="partial-warning" role="alert">
+                <strong>
+                  {missing.length} missing result
+                  {missing.length === 1 ? "" : "s"}
+                </strong>
+                <p>
+                  Blank results and their unresolved calculations will be
+                  excluded from the report.
+                </p>
+                <ul tabIndex={0}>
+                  {missing.map((row) => (
+                    <li key={row.reportItemId || row.name}>
+                      {row.name}
+                      {parentName(row) && parentName(row) !== row.name
+                        ? " - " + parentName(row)
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <label
+              className="finalise-password-label"
+              htmlFor="finalise-password"
+            >
+              Finalisation password{" "}
+              <span aria-hidden="true" className="finalise-password-star">
+                *
+              </span>
             </label>
             <div className="finalise-password-field">
               <input
-                ref={finalisePasswordInputRef}
                 id="finalise-password"
-                type={isPasswordVisible ? 'text' : 'password'}
-                value={finalisationPassword}
-                onChange={(event) => {
-                  setFinalisationPassword(event.target.value);
-                  if (finaliseDialogError) setFinaliseDialogError('');
-                }}
+                ref={passwordRef}
+                type={passwordVisible ? "text" : "password"}
+                required
+                autoComplete="off"
+                placeholder="Enter finalisation password"
+                readOnly={finalising}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? "password-error" : undefined}
+                onChange={() => setPasswordError("")}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
+                  if (event.key === "Enter") {
                     event.preventDefault();
                     confirmFinalisation();
                   }
                 }}
-                autoComplete="current-password"
-                aria-invalid={Boolean(finaliseDialogError)}
-                aria-describedby={finaliseDialogError ? 'finalise-password-error' : undefined}
               />
               <button
                 type="button"
                 className="finalise-password-toggle"
-                onClick={() => setIsPasswordVisible((visible) => !visible)}
-                aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
+                disabled={finalising}
+                aria-label={passwordVisible ? "Hide password" : "Show password"}
+                aria-controls="finalise-password"
+                onClick={() => {
+                  setPasswordVisible((visible) => !visible);
+                  passwordRef.current?.focus();
+                }}
               >
-                {isPasswordVisible ? <LuEyeOff aria-hidden="true" /> : <LuEye aria-hidden="true" />}
+                {passwordVisible ? (
+                  <LuEyeOff aria-hidden="true" />
+                ) : (
+                  <LuEye aria-hidden="true" />
+                )}
               </button>
             </div>
-            {finaliseDialogError && <p id="finalise-password-error" className="finalise-dialog-error" role="alert">{finaliseDialogError}</p>}
+            {passwordError && (
+              <p
+                id="password-error"
+                className="finalise-dialog-error"
+                role="alert"
+              >
+                {passwordError}
+              </p>
+            )}
             <div className="finalise-dialog-actions">
-              <button type="button" className="finalise-dialog-cancel" onClick={closeFinaliseDialog}>Cancel</button>
-              <button type="button" className="finalise-dialog-confirm" onClick={confirmFinalisation}>
-                <LuLockKeyhole aria-hidden="true" /> Finalise &amp; print
+              <button
+                type="button"
+                className="finalise-dialog-cancel"
+                disabled={finalising}
+                onClick={closeFinaliseDialog}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="finalise-dialog-confirm"
+                disabled={finalising}
+                onClick={confirmFinalisation}
+              >
+                <LuLockKeyhole aria-hidden="true" />{" "}
+                {finalising
+                  ? "Finalising..."
+                  : warnPartial
+                    ? "Finalise partial report"
+                    : "Finalise & print"}
               </button>
             </div>
           </section>
-        </div>
+        </dialog>
       )}
     </form>
   );

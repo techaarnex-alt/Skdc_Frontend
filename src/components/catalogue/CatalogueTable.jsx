@@ -1,24 +1,15 @@
-import React from 'react';
-import {
-  LuSearch,
-  LuX,
-  LuEye,
-  LuArrowUp,
-  LuArrowDown,
-  LuGripVertical,
-  LuPlus,
-  LuTrash2,
-} from 'react-icons/lu';
+import React from "react";
+import { LuSearch, LuX, LuEye, LuPlus, LuTrash2 } from "react-icons/lu";
 
 export default function CatalogueTable({
   tests = [],
   totalTests = 0,
-  category = 'All',
-  searchQuery = '',
+  category = "All",
+  searchQuery = "",
   onSearchChange,
-  testTypeFilter = 'all',
+  testTypeFilter = "all",
   onTestTypeFilterChange,
-  statusFilter = 'all',
+  statusFilter = "all",
   onStatusFilterChange,
   pageSize = 25,
   onPageSizeChange,
@@ -27,38 +18,55 @@ export default function CatalogueTable({
   totalPages = 1,
   onViewTest,
   onDeleteTest,
-  onMoveUp,
-  onMoveDown,
   onAddNewTest,
   loading = false,
 }) {
+  // React.useEffect(() => {
+  //   if (!tests.length) return;
+  //   console.table(
+  //     tests.map((test, index) => ({
+  //       Order: test.order || index + 1,
+  //       "Test / Investigation": test.name,
+  //       "Short Name": test.shortName || "—",
+  //       Category: test.category,
+  //       Type: test.testType || "single_parameter",
+  //       Sam_Type: test.sampleType || "—",
+  //       Status: test.status || "active",
+  //     })),
+  //   );
+  // }, [tests]);
   const isAllPages = pageSize === 0;
-  const startIndex = totalTests === 0 ? 0 : (currentPage - 1) * (isAllPages ? totalTests : pageSize) + 1;
-  const endIndex = isAllPages ? totalTests : Math.min(currentPage * pageSize, totalTests);
+  const startIndex =
+    totalTests === 0
+      ? 0
+      : (currentPage - 1) * (isAllPages ? totalTests : pageSize) + 1;
+  const endIndex = isAllPages
+    ? totalTests
+    : Math.min(currentPage * pageSize, totalTests);
 
   const getStatusBadge = (status) => {
-    const s = String(status || 'active').toLowerCase();
-    if (s === 'matched' || s === 'active') {
+    const s = String(status || "active").toLowerCase();
+    if (s === "matched" || s === "active") {
       return <span className="cat-badge cat-badge-success">Active</span>;
     }
-    if (s === 'needs_review' || s === 'review') {
+    if (s === "needs_review" || s === "review") {
       return <span className="cat-badge cat-badge-warning">Review</span>;
     }
-    if (s === 'inactive') {
+    if (s === "inactive") {
       return <span className="cat-badge cat-badge-muted">Inactive</span>;
     }
     return <span className="cat-badge cat-badge-info">{status}</span>;
   };
 
   const getTestTypeBadge = (type) => {
-    const t = String(type || 'single_parameter').toLowerCase();
-    if (t === 'multi_parameter') {
+    const t = String(type || "single_parameter").toLowerCase();
+    if (t === "multi_parameter") {
       return <span className="cat-type-badge cat-type-multi">Multi-param</span>;
     }
-    if (t === 'panel') {
+    if (t === "panel") {
       return <span className="cat-type-badge cat-type-panel">Panel</span>;
     }
-    if (t === 'document') {
+    if (t === "document") {
       return <span className="cat-type-badge cat-type-doc">Document</span>;
     }
     return <span className="cat-type-badge cat-type-single">Single</span>;
@@ -81,7 +89,7 @@ export default function CatalogueTable({
               <button
                 type="button"
                 className="catalogue-search-clear"
-                onClick={() => onSearchChange('')}
+                onClick={() => onSearchChange("")}
                 title="Clear search"
               >
                 <LuX />
@@ -142,13 +150,13 @@ export default function CatalogueTable({
         <table className="app-table catalogue-table">
           <thead>
             <tr>
-              <th className="col-reorder" title="Display Order & Move Controls">Order</th>
+              <th className="col-order">Order</th>
               <th className="col-name">Test / Investigation</th>
               <th className="col-shortname">Short Name</th>
               <th className="col-category">Category</th>
               <th className="col-type">Type</th>
-              <th className="col-params">Parameters</th>
-              <th className="col-status">Status</th>
+              <th className="col-params">Sam_Type</th>
+              {/* <th className="col-status">Status</th> */}
               <th className="col-rate">Rate</th>
               <th className="col-actions">Actions</th>
             </tr>
@@ -164,41 +172,19 @@ export default function CatalogueTable({
             ) : tests.length > 0 ? (
               tests.map((test, index) => {
                 const testId = test.id || test._id;
-                const paramCount = test.parameterCount !== undefined
-                  ? test.parameterCount
-                  : (Array.isArray(test.parameters) ? test.parameters.length : 0);
+                const paramCount =
+                  test.parameterCount !== undefined
+                    ? test.parameterCount
+                    : Array.isArray(test.parameters)
+                      ? test.parameters.length
+                      : 0;
 
                 return (
                   <tr key={testId || index} className="catalogue-row">
-                    <td className="col-reorder">
-                      <div className="reorder-cell-content">
-                        <span className="reorder-handle" title="Reorder handle">
-                          <LuGripVertical />
-                        </span>
-                        <span className="order-number">{test.order || index + 1}</span>
-                        {category !== 'All' && (
-                          <div className="reorder-arrows">
-                            <button
-                              type="button"
-                              className="order-arrow-btn"
-                              onClick={() => onMoveUp(index)}
-                              disabled={index === 0}
-                              title="Move up"
-                            >
-                              <LuArrowUp />
-                            </button>
-                            <button
-                              type="button"
-                              className="order-arrow-btn"
-                              onClick={() => onMoveDown(index)}
-                              disabled={index === tests.length - 1}
-                              title="Move down"
-                            >
-                              <LuArrowDown />
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                    <td className="col-order">
+                      <span className="order-number">
+                        {test.order || index + 1}
+                      </span>
                     </td>
 
                     <td className="col-name">
@@ -220,7 +206,9 @@ export default function CatalogueTable({
                     </td>
 
                     <td className="col-shortname">
-                      <span className="test-shortname-cell">{test.shortName || '—'}</span>
+                      <span className="test-shortname-cell">
+                        {test.shortName || "—"}
+                      </span>
                     </td>
 
                     <td className="col-category">
@@ -232,19 +220,29 @@ export default function CatalogueTable({
                     </td>
 
                     <td className="col-params">
-                      <span className="param-count-badge" title={`${paramCount} nested parameter(s)`}>
-                        {paramCount} {paramCount === 1 ? 'param' : 'params'}
-                      </span>
+                      {test.sampleType ? (
+                        <span
+                          className="param-count-badge"
+                          title={test.sampleType}
+                        >
+                          {test.sampleType}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
-
-                    <td className="col-status">
+                    {/* <td className="col-status">
                       {getStatusBadge(test.status)}
-                    </td>
+                    </td> */}
 
                     <td className="col-rate">
                       {Number(test.rate) > 0 ? (
-                        <span className="test-rate-tag">&#8377;{test.rate}</span>
-                      ) : '—'}
+                        <span className="test-rate-tag">
+                          &#8377;{test.rate}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
 
                     <td className="col-actions">
@@ -278,15 +276,15 @@ export default function CatalogueTable({
                   <div>
                     <p>
                       No tests found in <b>{category}</b>
-                      {searchQuery ? ` matching "${searchQuery}"` : ''}.
+                      {searchQuery ? ` matching "${searchQuery}"` : ""}.
                     </p>
                     <button
                       type="button"
                       className="cat-btn-secondary small"
                       onClick={() => {
-                        onSearchChange('');
-                        onTestTypeFilterChange('all');
-                        onStatusFilterChange('all');
+                        onSearchChange("");
+                        onTestTypeFilterChange("all");
+                        onStatusFilterChange("all");
                       }}
                     >
                       Reset filters
@@ -303,7 +301,8 @@ export default function CatalogueTable({
       {totalPages > 1 && !isAllPages && (
         <div className="catalogue-pagination-bar">
           <div className="catalogue-pagination-info">
-            Showing <b>{startIndex}</b>–<b>{endIndex}</b> of <b>{totalTests}</b> tests
+            Showing <b>{startIndex}</b>–<b>{endIndex}</b> of <b>{totalTests}</b>{" "}
+            tests
           </div>
           <div className="catalogue-pagination-controls">
             <button

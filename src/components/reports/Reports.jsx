@@ -5,7 +5,7 @@ import EditReportModal from './EditReportModal';
 import './Reports.css';
 
 export default function Reports() {
-  const { finalReports, data, openReport } = useApp();
+  const { finalReports, data, openReport, reportPage, reportPages, setReportPage } = useApp();
   const [editingReport, setEditingReport] = useState(null);
 
   const editingPatient = editingReport
@@ -28,6 +28,11 @@ export default function Reports() {
           onOpen={openReport}
           onEdit={(report) => setEditingReport(report)}
         />
+        {reportPages > 1 && <nav aria-label="Report pages" className="flex items-center justify-center gap-3 py-3">
+          <button className="secondary small" disabled={reportPage <= 1} onClick={() => setReportPage(reportPage - 1)}>Previous</button>
+          <span>Page {reportPage} of {reportPages}</span>
+          <button className="secondary small" disabled={reportPage >= reportPages} onClick={() => setReportPage(reportPage + 1)}>Next</button>
+        </nav>}
       </section>
 
       {editingReport && (

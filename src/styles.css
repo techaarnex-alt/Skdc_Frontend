@@ -3218,7 +3218,8 @@ button:hover {
 .report-letterhead-clear-area {
   position: absolute;
   top: 42mm;
-  right: 0;
+  /* Keep the letterhead's blue edge and diagonal gap visible. */
+  right: 8mm;
   /* Leave enough of the original footer visible for the full 24/7 mark and
      the contact/legal artwork, without overlapping the report body. */
   bottom: 31mm;

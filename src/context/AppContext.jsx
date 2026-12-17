@@ -7,7 +7,7 @@ import React, {
   useEffect,
   useRef,
 } from 'react';
-import { api } from '../api';
+import { api, session } from '../api';
 import { useReportReadyNotifications } from './useReportReadyNotifications';
 import {
   STORAGE_KEY,
@@ -111,29 +111,9 @@ export function AppProvider({ children }) {
     });
   };
 
-  // A stored token must be verified by /me before the workspace can load.
-  // Starting logged out prevents protected data requests with an expired token.
   const [loggedIn, setLoggedIn] = useState(false);
-  const [authChecking, setAuthChecking] = useState(() => {
-    try {
-      return Boolean(
-        localStorage.getItem('skdc-token') || sessionStorage.getItem('skdc-token')
-      );
-    } catch {
-      return false;
-    }
-  });
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved =
-        localStorage.getItem('skdc-user') ||
-        sessionStorage.getItem('skdc-user');
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch { }
-    return null;
-  });
+  const [authChecking, setAuthChecking] = useState(true);
+  const [currentUser, setCurrentUser] = useState(null);
   // This feed is only visible on the dashboard, so polling it anywhere else
   // would be an unnecessary background request.
   const canViewReportNotifications =
@@ -145,44 +125,56 @@ export function AppProvider({ children }) {
   const [labProfile, setLabProfile] = useState(DEFAULT_LAB_PROFILE);
   const [testGroups, setTestGroups] = useState([]);
   const [dashboardStats, setDashboardStats] = useState(null);
-  const workspaceSyncRef = useRef(false);
+  const workspaceSyncRef = useRef(0);
+  const [reportPage, setReportPage] = useState(1);
+  const [reportPages, setReportPages] = useState(1);
 
-  // A persisted token is never trusted until the backend validates it. This
-  // prevents legacy demo-session values from opening the application.
   useEffect(() => {
-    const hasToken = Boolean(
-      localStorage.getItem('skdc-token') || sessionStorage.getItem('skdc-token')
-    );
-    if (!hasToken) {
+    let cancelled = false;
+    let retry;
+    const unwatch = session.watch(() => {
+      clearTimeout(retry);
       setLoggedIn(false);
       setCurrentUser(null);
       setAuthChecking(false);
-      return;
-    }
-
-    let cancelled = false;
-    api.getMe()
-      .then((user) => {
+      setView('dashboard');
+      localStorage.removeItem(STORAGE_KEY);
+      setData(load());
+      setPatientSearch('');
+      setTestBookingRawJson(null);
+      setTestBookingApiInfo(null);
+      setDashboardStats(null);
+      setReportPage(1);
+      setReportPages(1);
+      setTestGroups([]);
+      setLabProfile(DEFAULT_LAB_PROFILE);
+      setSelectedId(null);
+      setInvoiceId(null);
+      setPatientRecordId(null);
+      setNewReportPatientId('');
+      setNewReportDoctorId('');
+      setShowPassword(false);
+      setNotice('');
+    });
+    async function restore() {
+      try {
+        const user = await session.restore(() => api.getMe());
         if (cancelled) return;
         setCurrentUser(user);
-        setLoggedIn(true);
-        sessionStorage.setItem('skdc-session', 'active');
-        sessionStorage.setItem('skdc-user', JSON.stringify(user));
-      })
-      .catch(() => {
+        setLoggedIn(Boolean(user));
+        setAuthChecking(false);
+      } catch (error) {
         if (cancelled) return;
-        ['skdc-session', 'skdc-user', 'skdc-token'].forEach((key) => {
-          localStorage.removeItem(key);
-          sessionStorage.removeItem(key);
-        });
-        setLoggedIn(false);
-        setCurrentUser(null);
-      })
-      .finally(() => {
-        if (!cancelled) setAuthChecking(false);
-      });
-
-    return () => { cancelled = true; };
+        if (error.status === 401) setAuthChecking(false);
+        else retry = setTimeout(restore, 5000);
+      }
+    }
+    restore();
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+      unwatch();
+    };
   }, []);
 
   // Ensure no test groups are read/stored in localStorage
@@ -362,15 +354,15 @@ export function AppProvider({ children }) {
   const save = (next) => {
     const updated = normalise(typeof next === 'function' ? next(data) : next);
     setData(updated);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); }
+    catch { /* A full browser cache must not interrupt a successful server save. */ }
   };
 
   const syncWithBackend = async (requestedView = view) => {
     // Request only the data used by the active workspace. The booking
     // catalogue is loaded separately above because it is shared by the
     // patient-registration and booking screens.
-    if (workspaceSyncRef.current) return;
-    workspaceSyncRef.current = true;
+    const requestId = ++workspaceSyncRef.current;
     try {
       const needsPatients = ['patients', 'newreport'].includes(requestedView);
       const needsDoctors = requestedView === 'doctors';
@@ -379,7 +371,7 @@ export function AppProvider({ children }) {
         requestedView === 'dashboard'
           ? { limit: 10 }
           : requestedView === 'reports'
-            ? { status: 'Final', limit: 100 }
+            ? { status: 'Final', limit: 100, page: reportPage }
             : ['billing', 'doctors'].includes(requestedView)
               ? { limit: 100 }
               : requestedView === 'patientrecord' && patientRecordId
@@ -409,11 +401,20 @@ export function AppProvider({ children }) {
         null,
         needsDashboardStats ? api.getDashboardStats().catch(() => null) : null,
       ]);
+      if (requestId !== workspaceSyncRef.current) return;
+      if (requestedView === 'reports' && recentReports) {
+        const pages = Math.max(1, recentReports.pagination?.pages || 1);
+        setReportPages(pages);
+        if (reportPage > pages) {
+          setReportPage(pages);
+          return;
+        }
+      }
       const fetchedReports = draftReports
         ? [...new Map([...draftReports, ...(recentReports || [])].map((report) => [report._id, report])).values()]
         : recentReports;
 
-      if (fetchedDashboardStats) {
+      if (needsDashboardStats) {
         setDashboardStats(fetchedDashboardStats);
       }
 
@@ -559,7 +560,9 @@ export function AppProvider({ children }) {
               sampleType: r.sampleType || existingLocal?.sampleType || 'Blood',
               collectedOn: r.collectedOn || existingLocal?.collectedOn || '',
               reportedOn: r.reportedOn || existingLocal?.reportedOn || '',
-              finalisedAt: r.finalisedAt ?? existingLocal?.finalisedAt,
+              isPartial: r.isPartial ?? false,
+              finalResultIds: r.finalResultIds,
+              finalisedAt: r.finalisedAt,
               fee: reportFee,
               discount: reportDiscount,
               paid: reportPaid,
@@ -643,7 +646,8 @@ export function AppProvider({ children }) {
         }
 
         if (changed) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
+          catch { /* The server page is still available if storage is full. */ }
         }
         return next;
       });
@@ -651,8 +655,6 @@ export function AppProvider({ children }) {
       // Individual requests are handled independently above, but retain the
       // existing screen data if the API is temporarily unavailable.
       console.warn('Workspace data load failed:', error);
-    } finally {
-      workspaceSyncRef.current = false;
     }
   };
 
@@ -660,13 +662,16 @@ export function AppProvider({ children }) {
     if (loggedIn && view !== 'tests') {
       syncWithBackend();
     }
-  }, [loggedIn, view]);
+    return () => { workspaceSyncRef.current++; };
+  }, [loggedIn, view, reportPage]);
 
   useEffect(() => {
     const syncStorage = (event) => {
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
-        setData(normalise(JSON.parse(event.newValue)));
+        const incoming = normalise(JSON.parse(event.newValue));
+        // A different tab may be showing only drafts or the latest dashboard rows.
+        setData(current => ({ ...incoming, reports: current.reports }));
       } catch { }
     };
     window.addEventListener('storage', syncStorage);
@@ -675,9 +680,10 @@ export function AppProvider({ children }) {
 
   // Computed state
   const selected = data.reports.find((report) => report.id === selectedId);
-  const selectedPatient =
-    selected &&
-    data.patients.find((patient) => patient.id === selected.patientId);
+  const selectedPatient = selected && (
+    data.patients.find(patient => patient.id === selected.patientId) ||
+    (selected.patientSnapshot && { ...selected.patientSnapshot, id: selected.patientSnapshot.patientNumber || selected.patientId })
+  );
   const invoiceReport = data.reports.find((report) => report.id === invoiceId);
   const invoicePatient =
     invoiceReport &&
@@ -702,14 +708,7 @@ export function AppProvider({ children }) {
     : data.reports.filter(
       (report) => report.status === 'Draft' || report.status === 'Pending'
     ).length;
-  const todayRevenue = data.reports.reduce((total, r) => {
-    const paid = Number(r.paid || 0);
-    if (paid <= 0) return total;
-    const isPaidToday =
-      isToday(r.paidOn) ||
-      (!r.paidOn && isToday(r.registeredOn || r.createdOn || r.createdAt));
-    return isPaidToday ? total + paid : total;
-  }, 0);
+  const todayRevenue = dashboardStats?.metrics?.todayReceived;
   const todayRelease = data.reports.filter(
     (r) =>
       (r.status === 'Final' || r.status === 'Completed') &&
@@ -955,6 +954,8 @@ export function AppProvider({ children }) {
         registeredOn: createdReport.registeredOn || registeredOn,
         collectedOn: createdReport.collectedOn || collectedOn,
         reportedOn: createdReport.reportedOn || reportedOn,
+        isPartial: createdReport.isPartial ?? false,
+        finalResultIds: createdReport.finalResultIds,
         finalisedAt: createdReport.finalisedAt,
         status: createdReport.status || 'Draft',
         createdOn: registeredOn,
@@ -1126,7 +1127,9 @@ export function AppProvider({ children }) {
       calculationInputs: backendResult.calculationInputs ?? existing?.calculationInputs,
       sampleType: backendResult.sampleType,
       reportedOn: backendResult.reportedOn,
-      finalisedAt: backendResult.finalisedAt ?? existing?.finalisedAt,
+      isPartial: backendResult.isPartial ?? false,
+      finalResultIds: backendResult.finalResultIds,
+      finalisedAt: backendResult.finalisedAt,
       collectedOn: backendResult.collectedOn,
       fee: backendResult.fee,
       discount: backendResult.discount,
@@ -1163,7 +1166,9 @@ export function AppProvider({ children }) {
           status: serverReport.status ?? item.status,
           version: serverReport.version ?? item.version,
           reportedOn: serverReport.reportedOn ?? item.reportedOn,
-          finalisedAt: serverReport.finalisedAt ?? item.finalisedAt,
+          isPartial: serverReport.isPartial ?? false,
+          finalResultIds: serverReport.finalResultIds,
+          finalisedAt: serverReport.finalisedAt,
           sampleType: serverReport.sampleType ?? item.sampleType,
           collectedOn: serverReport.collectedOn ?? item.collectedOn,
           calculationInputs: serverReport.calculationInputs ?? item.calculationInputs,
@@ -1177,7 +1182,7 @@ export function AppProvider({ children }) {
     }));
   };
 
-  const finalise = async (report, event, finalisationPassword) => {
+  const finalise = async (report, event, allowPartial = false, confirmPartial = false, finalisationPassword) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const customReportedOn =
@@ -1206,7 +1211,7 @@ export function AppProvider({ children }) {
         remark: String(test.remark !== undefined ? test.remark : (formRemark ?? '')).trim(),
       };
     });
-    if (tests.some((test) => !test.optional && !(test.formulaSnapshot || test.resultConfig?.control === 'calculated') &&
+    if (!allowPartial && tests.some((test) => !test.optional && !(test.formulaSnapshot || test.resultConfig?.control === 'calculated') &&
         (test.optionIds ? !test.optionIds.length : !String(test.value ?? '').trim()))) {
       setNotice('Enter every observed value before finalising.');
       return;
@@ -1225,17 +1230,19 @@ export function AppProvider({ children }) {
           testName: t.name,
           ...((t.formulaSnapshot || t.resultConfig?.control === 'calculated')
             ? (t.override ? { override: t.override } : {})
-            : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
+            : t.widal ? { widal: t.widal } : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
           remark: t.remark,
         }));
         finalized = await api.finalizeReport(targetId, {
           expectedVersion: report.version,
+          correctFinal: report.correctFinal,
           items: resultsPayload,
           reportedOn: customReportedOn,
-          finalisationPassword,
+          allowPartial, confirmPartial, finalisationPassword,
         });
         reportReady.refresh.current?.();
       } catch (err) {
+        if (err.status === 403 || err.status === 429) return { passwordError: err.message };
         setNotice(err.message || 'Could not finalise the report.');
         return;
       }
@@ -1243,8 +1250,11 @@ export function AppProvider({ children }) {
 
     const updated = {
       ...report,
+      correctFinal: false,
       status: finalized?.status || 'Final',
       version: finalized?.version,
+      isPartial: finalized?.isPartial ?? false,
+      finalResultIds: finalized?.finalResultIds,
       reportedOn: finalized?.reportedOn || customReportedOn,
       finalisedAt: finalized?.finalisedAt ?? report.finalisedAt,
       calculationInputs: finalized?.calculationInputs ?? report.calculationInputs,
@@ -1258,6 +1268,8 @@ export function AppProvider({ children }) {
       ),
     }));
     setSelectedId(updated.id);
+    setReportPage(1);
+    window.history.replaceState({}, '', '/reports');
     setView('preview');
     setNotice('Report finalised and ready to print.');
   };
@@ -1498,6 +1510,8 @@ export function AppProvider({ children }) {
         registeredOn: backendReport.registeredOn || registeredOn,
         collectedOn: backendReport.collectedOn || collectedOn,
         reportedOn: backendReport.reportedOn || reportedOn,
+        isPartial: backendReport.isPartial ?? false,
+        finalResultIds: backendReport.finalResultIds,
         finalisedAt: backendReport.finalisedAt,
         status: backendReport.status || 'Draft',
         createdOn: registeredOn,
@@ -1911,16 +1925,11 @@ export function AppProvider({ children }) {
             lab.registrationDetails || prev.registrationAuthority,
         }));
       }
-      sessionStorage.setItem('skdc-session', 'active');
-      sessionStorage.setItem('skdc-user', JSON.stringify(loginRes.user));
       setLoggedIn(true);
       setLoginError('');
       setNotice({ message: `Welcome, ${loginRes.user.name || loginRes.user.username}.`, type: 'success' });
     } catch (err) {
       setLoggedIn(false);
-      sessionStorage.removeItem('skdc-session');
-      sessionStorage.removeItem('skdc-token');
-      sessionStorage.removeItem('skdc-user');
       setLoginError(err.message || 'Invalid username or password');
     } finally {
       setAuthLoading(false);
@@ -2041,19 +2050,6 @@ export function AppProvider({ children }) {
       await api.logout();
     } catch (err) {
       console.warn('Logout error:', err);
-    } finally {
-      try {
-        localStorage.removeItem('skdc-session');
-        localStorage.removeItem('skdc-user');
-        localStorage.removeItem('skdc-token');
-      } catch (_) { }
-      try {
-        sessionStorage.removeItem('skdc-session');
-        sessionStorage.removeItem('skdc-user');
-        sessionStorage.removeItem('skdc-token');
-      } catch (_) { }
-      setLoggedIn(false);
-      setView('dashboard');
     }
   };
 
@@ -2146,6 +2142,7 @@ export function AppProvider({ children }) {
     invoicePatient,
     recordPatient,
     finalReports,
+    reportPage, reportPages, setReportPage,
     totalPatients,
     todayPatients,
     todayBookings,

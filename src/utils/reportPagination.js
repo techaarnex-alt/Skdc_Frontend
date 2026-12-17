@@ -40,6 +40,9 @@ const MAX_ROWS = 10;
 
 
 export function groupReportRows(report) {
+  // Preserve legacy layouts when no publication snapshot exists.
+  const published = report.status === 'Final' && Array.isArray(report.finalResultIds)
+    ? new Set(report.finalResultIds.map(id)) : null;
   const sections = (report.bookedServices || []).filter((service) => id(service.serviceId)).map((service) => ({
     id: id(service.serviceId),
     department: service.categoryName || '',
@@ -50,6 +53,10 @@ export function groupReportRows(report) {
   const byService = new Map(sections.map((section) => [section.id, section]));
   const unresolved = { id: null, department: '', title: 'Investigation', rows: [] };
   (report.tests || []).forEach((row, index) => {
+    if (published && (!published.has(id(row.reportItemId)) || !String(row.value ?? '').trim())) return;
+    // Filter the print view only. Calculation inputs remain on the original report.
+    if (row.formulaSnapshot && row.calculation?.calculatedAt &&
+        (!['CALCULATED', 'OVERRIDDEN'].includes(row.calculation.status) || !String(row.value ?? '').trim())) return;
     let section = byService.get(id(row.bookedServiceId));
     if (!section && !id(row.bookedServiceId) && id(row.bookableTestId) && id(row.parameterDefId)) {
       const matches = sections.filter(({ service }) => id(service.bookableTestId) === id(row.bookableTestId) &&

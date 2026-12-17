@@ -8,6 +8,8 @@ const external = (row) => row?.formulaSnapshot?.disabled ? [] :
   row?.formulaSnapshot?.bindings?.filter((binding) => binding.sourceType && binding.sourceType !== 'local') || [];
 
 function reviewNeeded(row, rows, evidence, calculation) {
+  if (row.formulaSnapshot?.collectionType && (!row.collectionVerification ||
+      calculation?.status === 'REVIEW_REQUIRED')) return true;
   if (!verifiedSpecimen(row.specimenContext) || calculation?.status === 'AMBIGUOUS_INPUT') return true;
   return external(row).some((binding) => {
     const dependency = row.formulaSnapshot?.definition?.dependencies?.find((item) => item.variable === binding.variable);
@@ -19,8 +21,9 @@ function reviewNeeded(row, rows, evidence, calculation) {
   });
 }
 
-export default function CalculationInputs({ reportId, rows, bookedServices = [], evidence = [], version, busy, preview,
+export default function CalculationInputs({ correctFinal, reportId, rows, bookedServices = [], evidence = [], version, busy, preview,
   canResolve, onSaved, selection, setSelection }) {
+  const [confirmation, setConfirmation] = useState('');
   const [open, setOpen] = useState(false);
   const [context, setContext] = useState({});
   const [existingId, setExistingId] = useState('');
@@ -31,6 +34,7 @@ export default function CalculationInputs({ reportId, rows, bookedServices = [],
   const [serviceIds, setServiceIds] = useState([]);
   useEffect(() => {
     if (selection) setOpen(true);
+    setConfirmation('');
     setContext({});
     setExistingId('');
     setValues({});
@@ -39,7 +43,7 @@ export default function CalculationInputs({ reportId, rows, bookedServices = [],
     setMessage('');
   }, [selection]);
 
-  const targets = rows.filter((row) => external(row).length);
+  const targets = rows.filter((row) => external(row).length || row.formulaSnapshot?.collectionType);
   if (!targets.length) return null;
   const pending = targets.filter((row) => reviewNeeded(row, rows, evidence, preview[row.reportItemId]?.calculation));
   const row = pending.find((item) => item.reportItemId === selection) || pending[0];
@@ -74,14 +78,18 @@ export default function CalculationInputs({ reportId, rows, bookedServices = [],
   const calculation = preview[row?.reportItemId]?.calculation;
   const selectable = canResolve && calculation?.status === 'AMBIGUOUS_INPUT' &&
     external(row).some((binding) => binding.variable === calculation.variable) ? calculation.candidates : null;
-  const hasChanges = !rowVerified || serviceIds.length || sourceId ||
+  const collectionType = row?.formulaSnapshot?.collectionType;
+  const collectionKey = JSON.stringify([row?.reportItemId, collectionType, selectedContext, serviceIds, values]);
+  const confirmed = canResolve && confirmation === collectionKey;
+  const hasChanges = confirmed || !rowVerified || serviceIds.length || sourceId ||
     supplemental.some((binding) => values[binding.variable]?.trim());
   const submit = async () => {
     setSaving(true);
     setMessage('');
     try {
       const updated = await api.saveCalculationInputs(reportId, {
-        expectedVersion: version,
+        expectedVersion: version, correctFinal,
+        verifiedCollectionType: collectionType,
         reportItemId: row.reportItemId,
         ...(specimenRowId ? { existingSpecimenRowId: specimenRowId } : {
           specimenContext: { ...context, collectedAt: new Date(context.collectedAt).toISOString() },
@@ -94,6 +102,7 @@ export default function CalculationInputs({ reportId, rows, bookedServices = [],
       setServiceIds([]);
       setValues({});
       setSourceId('');
+      setConfirmation('');
       setOpen(false);
       onSaved(updated);
       setMessage('Verified specimen details saved.');
@@ -133,7 +142,12 @@ export default function CalculationInputs({ reportId, rows, bookedServices = [],
             <option key={item.reportItemId} value={item.reportItemId}>{item.name} · {item.parentPanelName || item.category} · {item.reportItemId}</option>)}
         </select>
       </label>}
-      <button type="button" disabled={saving || busy || !version || !completeContext || !hasChanges} onClick={submit}>
+      {collectionType && (canResolve ? <label className="flex gap-2 items-center">
+        <input type="checkbox" checked={confirmed}
+          onChange={event => setConfirmation(event.target.checked ? collectionKey : '')} />
+        I verified the {collectionType} urine collection and matched the measurements for {row.name}.
+      </label> : <p role="status">An administrator or pathologist must verify the urine collection.</p>)}
+      <button type="button" disabled={saving || busy || !version || !completeContext || !hasChanges || (collectionType && !confirmed)} onClick={submit}>
         Save verified specimen
       </button>
     </div>}

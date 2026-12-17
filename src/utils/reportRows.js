@@ -21,12 +21,14 @@ export function normalizeReportItem(item, previous = {}) {
     selectedOptions: item.selectedOptions ?? previous.selectedOptions,
     formulaSnapshot: item.formulaSnapshot ?? previous.formulaSnapshot,
     calculation: item.calculation ?? previous.calculation,
-    calculationOverride: item.calculationOverride ?? previous.calculationOverride,
+    calculationOverride: item.calculationOverride === undefined ? previous.calculationOverride : item.calculationOverride,
     calculationSourceSelections: item.calculationSourceSelections ?? previous.calculationSourceSelections,
+    collectionVerification: item.collectionVerification,
     specimenContext: item.specimenContext ?? previous.specimenContext,
     resultDisplay: item.resultDisplay !== undefined
       ? item.resultDisplay
       : (item.value !== undefined && !item.formulaSnapshot && !item.selectedOptions ? undefined : previous.resultDisplay),
+    widal: item.widal,
     resultFlag: item.resultFlag ?? previous.resultFlag,
     optional: item.optional ?? previous.optional,
     value: item.value ?? previous.value ?? '',

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function FormulaTooltip({ snapshot, calculation, canEdit, group }) {
+export default function FormulaTooltip({ snapshot, calculation, canEdit, group, row }) {
   if (!snapshot) return null;
   const formula = snapshot.definition;
   const pending = snapshot.pendingAssignment;
@@ -31,8 +31,12 @@ export default function FormulaTooltip({ snapshot, calculation, canEdit, group }
         '/edit?parameter=' + encodeURIComponent(snapshot.parameterId) + '#parameter-result-config'
       }>Open parameter configuration</a>}
       {calculation?.message && <p>{calculation.message}</p>}
-      <a href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId)}>View formula</a>
-      {canEdit && !pending && <a className="ml-2" href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId) + '&action=edit'}>Edit formula</a>}
+      {!formula && canEdit && row?.bookableTestId && <a className="underline" href={
+        '/test-catalogue/' + encodeURIComponent(row.category || 'All') + '/' + encodeURIComponent(row.bookableTestId) +
+        '/edit?parameter=' + encodeURIComponent(row.parameterDefId || 'primary') + '#parameter-result-config'
+      }>Review parameter mapping</a>}
+      {formula && <a href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId)}>View formula</a>}
+      {formula && canEdit && !pending && <a className="ml-2" href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId) + '&action=edit'}>Edit formula</a>}
     </div>
   </details>;
 }
