@@ -112,7 +112,8 @@ export default function TestEdit({
             parameters: Array.isArray(data.parameters) ? data.parameters : [],
           });
         } catch (err) {
-          if (!signal.aborted) setError(err.message || "Failed to load test details");
+          if (!signal.aborted)
+            setError(err.message || "Failed to load test details");
         } finally {
           if (!signal.aborted) setLoading(false);
         }
@@ -125,7 +126,11 @@ export default function TestEdit({
     if (!showAddParamModal || testListStatus === "ready") return;
     return scheduleCatalogueRead(async (signal) => {
       try {
-        const response = await api.getCatalogueTests("All", { limit: 0 }, signal);
+        const response = await api.getCatalogueTests(
+          "All",
+          { limit: 0 },
+          signal,
+        );
         if (!signal.aborted) {
           setAvailableTests(
             Array.isArray(response) ? response : response.tests,
@@ -303,6 +308,7 @@ export default function TestEdit({
           order: idx + 1,
           rate: Number(p.rate) || 0,
           optional: Boolean(p.optional),
+          showTextRemark: p.showTextRemark !== false,
         })),
       };
 
@@ -781,7 +787,123 @@ export default function TestEdit({
             </div>
           )}
         </div>
+        {/* Report Interpretations / Text Remarks */}
+        <div className="catalogue-parameters-panel mt-6">
+          <div className="panel-header-with-action">
+            <div>
+              <h2 className="section-title">
+                Report Interpretations / Remarks
+              </h2>
+              <span className="subtext">
+                e.g. General Blood Picture(G.B.P) — prints below parameters when
+                "Show on report" is ticked.
+              </span>
+            </div>
+            <button
+              type="button"
+              className="cat-btn-secondary"
+              onClick={() =>
+                setFormData((prev) => ({
+                  ...prev,
+                  parameters: [
+                    ...prev.parameters,
+                    {
+                      order: prev.parameters.length + 1,
+                      name: "",
+                      unit: "",
+                      referenceRange: "",
+                      inputType: "text",
+                      defaultResult: "",
+                      rate: 0,
+                      optional: true,
+                      showTextRemark: true,
+                    },
+                  ],
+                }))
+              }
+            >
+              <LuPlus /> Add Interpretation
+            </button>
+          </div>
 
+          {formData.parameters.map((param, pIdx) => {
+            if (param.inputType !== "text") return null;
+            return (
+              <div
+                key={param.id || param._id || pIdx}
+                className="mt-3 rounded-lg border border-slate-200 p-3 grid gap-3"
+              >
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <label
+                    className="form-field flex-1"
+                    style={{ minWidth: "240px" }}
+                  >
+                    <span className="field-label">
+                      Interpretation Name / Heading
+                    </span>
+                    <input
+                      type="text"
+                      value={param.name || ""}
+                      placeholder="e.g. General Blood Picture(G.B.P)"
+                      onChange={(e) => {
+                        const next = [...formData.parameters];
+                        next[pIdx] = { ...next[pIdx], name: e.target.value };
+                        setFormData((prev) => ({ ...prev, parameters: next }));
+                      }}
+                      required
+                    />
+                  </label>
+
+                  <label className="cat-checkbox-label mt-4">
+                    <input
+                      type="checkbox"
+                      checked={param.showTextRemark !== false}
+                      onChange={(e) => {
+                        const next = [...formData.parameters];
+                        next[pIdx] = {
+                          ...next[pIdx],
+                          showTextRemark: e.target.checked,
+                        };
+                        setFormData((prev) => ({ ...prev, parameters: next }));
+                      }}
+                    />
+                    <span>Show on report</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    className="cat-action-btn delete small mt-4"
+                    onClick={() => removeParam(pIdx)}
+                    title="Remove interpretation"
+                  >
+                    <LuTrash2 />
+                  </button>
+                </div>
+
+                <label className="form-field">
+                  <span className="field-label">
+                    Interpretation Text (Enter se next line)
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={param.defaultResult || ""}
+                    placeholder={
+                      "Rbcs count is decreased and are normocytic normochromic.\nPlatelets are reduced in number"
+                    }
+                    onChange={(e) => {
+                      const next = [...formData.parameters];
+                      next[pIdx] = {
+                        ...next[pIdx],
+                        defaultResult: e.target.value,
+                      };
+                      setFormData((prev) => ({ ...prev, parameters: next }));
+                    }}
+                  />
+                </label>
+              </div>
+            );
+          })}
+        </div>
         {/* Footer actions */}
         <div className="catalogue-form-actions mt-6">
           <button type="button" className="cat-btn-secondary" onClick={onBack}>

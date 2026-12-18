@@ -301,7 +301,9 @@ export default function ResultForm({
             ? vals.override
             : undefined,
         remark: vals.remark !== undefined ? vals.remark : (test.remark ?? ""),
-        showTextRemark: isTextRemark(test) ? vals.showTextRemark !== false : undefined,
+        showTextRemark: isTextRemark(test)
+          ? vals.showTextRemark !== false
+          : undefined,
       };
     });
   const remarksOnly = orderedRows.length > 0 && orderedRows.every(isTextRemark);
@@ -318,7 +320,9 @@ export default function ResultForm({
       ).filter(Boolean),
     ),
   ];
+
   const missing = observations().filter((row) => {
+    if (isTextRemark(row) && row.showTextRemark === false) return false;
     if (row.formulaSnapshot || row.resultConfig?.control === "calculated") {
       return !String(preview[row.reportItemId]?.value ?? "").trim();
     }
@@ -682,11 +686,13 @@ export default function ResultForm({
               <th colSpan={remarksOnly ? 4 : 1}>
                 {remarksOnly ? "Remark" : "Value"}
               </th>
-              {!remarksOnly && <>
-              <th>Unit</th>
-              <th>Reference range</th>
-              <th>Remark</th>
-              </>}
+              {!remarksOnly && (
+                <>
+                  <th>Unit</th>
+                  <th>Reference range</th>
+                  <th>Remark</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -829,194 +835,237 @@ export default function ResultForm({
                         name={rowKey}
                         data-report-item-id={test.reportItemId}
                         aria-label={test.name + " remark"}
-                        placeholder={test.optional || allowPartial ? "Optional remark" : "Enter remark"}
-                        required={!allowPartial && !test.optional}
+                        placeholder={
+                          test.optional || allowPartial
+                            ? "Optional remark"
+                            : "Enter remark"
+                        }
+                        // required={!allowPartial && !test.optional}
+                        required={
+                          !allowPartial &&
+                          !test.optional &&
+                          currentVals.showTextRemark !== false
+                        }
                         value={currentVals.value}
-                        onChange={(e) => updateFieldValue(rowKey, "value", e.target.value)}
+                        onChange={(e) =>
+                          updateFieldValue(rowKey, "value", e.target.value)
+                        }
                       />
                       <label>
-                        <input type="checkbox" checked={currentVals.showTextRemark !== false}
-                          onChange={(e) => updateFieldValue(rowKey, "showTextRemark", e.target.checked)} />
+                        <input
+                          type="checkbox"
+                          checked={currentVals.showTextRemark !== false}
+                          onChange={(e) =>
+                            updateFieldValue(
+                              rowKey,
+                              "showTextRemark",
+                              e.target.checked,
+                            )
+                          }
+                        />
                         Show in report
                       </label>
-                      {test.remark && <details>
-                        <summary>Existing additional remark</summary>
-                        <textarea aria-label={test.name + " additional remark"} value={currentVals.remark}
-                          onChange={(e) => updateFieldValue(rowKey, "remark", e.target.value)} />
-                      </details>}
-                    </td>
-                  ) : <>
-                  <td>
-                    <div
-                      className={`result-observed-field${abnormal ? " is-abnormal" : ""}`}
-                    >
-                      {test.resultConfig || test.formulaSnapshot ? (
-                        <DynamicResultInput
-                          allowPartial={allowPartial}
-                          test={test}
-                          value={
-                            test.formulaSnapshot
-                              ? calculated?.value
-                              : currentVals.value
-                          }
-                          optionIds={currentVals.optionIds}
-                          onValue={(value) =>
-                            updateFieldValue(rowKey, "value", value)
-                          }
-                          onOptions={(ids) =>
-                            updateFieldValue(rowKey, "optionIds", ids)
-                          }
-                        />
-                      ) : test.testType === "document" ||
-                        test.inputType === "multiline" ? (
-                        <textarea
-                          name={rowKey}
-                          data-report-item-id={test.reportItemId}
-                          aria-label={test.name + " result"}
-                          value={currentVals.value}
-                          rows={3}
-                          onChange={(e) =>
-                            updateFieldValue(rowKey, "value", e.target.value)
-                          }
-                          placeholder="Enter narrative findings..."
-                          style={{
-                            width: "100%",
-                            fontSize: "12px",
-                            padding: "6px",
-                          }}
-                          required={!allowPartial && !test.optional}
-                        />
-                      ) : options.length ? (
-                        <select
-                          name={rowKey}
-                          data-report-item-id={test.reportItemId}
-                          aria-label={test.name + " result"}
-                          value={currentVals.value}
-                          onChange={(e) =>
-                            updateFieldValue(rowKey, "value", e.target.value)
-                          }
-                          required={!allowPartial && !test.optional}
-                        >
-                          <option value="">Select result</option>
-                          {currentVals.value &&
-                            !options.includes(currentVals.value) && (
-                              <option value={currentVals.value}>
-                                {currentVals.value}
-                              </option>
-                            )}
-                          {options.map((option) => (
-                            <option key={option}>{option}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          name={rowKey}
-                          data-report-item-id={test.reportItemId}
-                          aria-label={test.name + " result"}
-                          value={currentVals.value}
-                          onChange={(e) =>
-                            updateFieldValue(rowKey, "value", e.target.value)
-                          }
-                          placeholder="Enter result"
-                          required={!allowPartial && !test.optional}
-                        />
-                      )}
-                    </div>
-                    <FormulaStatus
-                      test={test}
-                      formulaPreview={formulaPreviews[rowKey]}
-                      calculation={calculated?.calculation}
-                      onReviewSpecimen={() => {
-                        setSpecimenRow(test.reportItemId);
-                        const details = document.getElementById(
-                          "calculation-specimen-details",
-                        );
-                        details?.scrollIntoView({ block: "nearest" });
-                      }}
-                    />
-                    {test.formulaSnapshot?.definition &&
-                      ["administrator", "pathologist"].includes(
-                        currentUser?.role,
-                      ) && (
-                        <details className="mt-1 text-xs">
-                          <summary>Manual override</summary>
-                          {test.calculationOverride && (
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(currentVals.override?.restore)}
-                                onChange={(event) =>
-                                  updateFieldValue(
-                                    rowKey,
-                                    "override",
-                                    event.target.checked
-                                      ? { restore: true, reason: "" }
-                                      : undefined,
-                                  )
-                                }
-                              />
-                              Restore automatic calculation on save
-                            </label>
-                          )}
-                          <input
-                            disabled={currentVals.override?.restore}
-                            aria-label="Override value"
-                            value={currentVals.override?.value || ""}
-                            onChange={(event) =>
-                              updateFieldValue(rowKey, "override", {
-                                ...currentVals.override,
-                                value: event.target.value,
-                              })
-                            }
-                          />
-                          <input
-                            aria-label="Override reason"
-                            placeholder="Reason (required)"
-                            minLength={5}
-                            required={Boolean(
-                              currentVals.override?.value ||
-                              currentVals.override?.restore,
-                            )}
-                            value={currentVals.override?.reason || ""}
-                            onChange={(event) =>
-                              updateFieldValue(rowKey, "override", {
-                                ...currentVals.override,
-                                reason: event.target.value,
-                              })
+                      {test.remark && (
+                        <details>
+                          <summary>Existing additional remark</summary>
+                          <textarea
+                            aria-label={test.name + " additional remark"}
+                            value={currentVals.remark}
+                            onChange={(e) =>
+                              updateFieldValue(rowKey, "remark", e.target.value)
                             }
                           />
                         </details>
                       )}
-                  </td>
-                  <td>
-                    <input
-                      name={`${rowKey}-unit`}
-                      value={test.unit || ""}
-                      placeholder="Unit"
-                      disabled
-                      title="Unit is configured in test catalogue"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      name={`${rowKey}-range`}
-                      value={referenceRange}
-                      placeholder="Reference range"
-                      disabled
-                      title="Reference range is configured in test catalogue"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      name={`${rowKey}-remark`}
-                      value={currentVals.remark}
-                      onChange={(e) =>
-                        updateFieldValue(rowKey, "remark", e.target.value)
-                      }
-                      placeholder="Optional remark"
-                    />
-                  </td>
-                  </>}
+                    </td>
+                  ) : (
+                    <>
+                      <td>
+                        <div
+                          className={`result-observed-field${abnormal ? " is-abnormal" : ""}`}
+                        >
+                          {test.resultConfig || test.formulaSnapshot ? (
+                            <DynamicResultInput
+                              allowPartial={allowPartial}
+                              test={test}
+                              value={
+                                test.formulaSnapshot
+                                  ? calculated?.value
+                                  : currentVals.value
+                              }
+                              optionIds={currentVals.optionIds}
+                              onValue={(value) =>
+                                updateFieldValue(rowKey, "value", value)
+                              }
+                              onOptions={(ids) =>
+                                updateFieldValue(rowKey, "optionIds", ids)
+                              }
+                            />
+                          ) : test.testType === "document" ||
+                            test.inputType === "multiline" ? (
+                            <textarea
+                              name={rowKey}
+                              data-report-item-id={test.reportItemId}
+                              aria-label={test.name + " result"}
+                              value={currentVals.value}
+                              rows={3}
+                              onChange={(e) =>
+                                updateFieldValue(
+                                  rowKey,
+                                  "value",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Enter narrative findings..."
+                              style={{
+                                width: "100%",
+                                fontSize: "12px",
+                                padding: "6px",
+                              }}
+                              required={!allowPartial && !test.optional}
+                            />
+                          ) : options.length ? (
+                            <select
+                              name={rowKey}
+                              data-report-item-id={test.reportItemId}
+                              aria-label={test.name + " result"}
+                              value={currentVals.value}
+                              onChange={(e) =>
+                                updateFieldValue(
+                                  rowKey,
+                                  "value",
+                                  e.target.value,
+                                )
+                              }
+                              required={!allowPartial && !test.optional}
+                            >
+                              <option value="">Select result</option>
+                              {currentVals.value &&
+                                !options.includes(currentVals.value) && (
+                                  <option value={currentVals.value}>
+                                    {currentVals.value}
+                                  </option>
+                                )}
+                              {options.map((option) => (
+                                <option key={option}>{option}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              name={rowKey}
+                              data-report-item-id={test.reportItemId}
+                              aria-label={test.name + " result"}
+                              value={currentVals.value}
+                              onChange={(e) =>
+                                updateFieldValue(
+                                  rowKey,
+                                  "value",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Enter result"
+                              required={!allowPartial && !test.optional}
+                            />
+                          )}
+                        </div>
+                        <FormulaStatus
+                          test={test}
+                          formulaPreview={formulaPreviews[rowKey]}
+                          calculation={calculated?.calculation}
+                          onReviewSpecimen={() => {
+                            setSpecimenRow(test.reportItemId);
+                            const details = document.getElementById(
+                              "calculation-specimen-details",
+                            );
+                            details?.scrollIntoView({ block: "nearest" });
+                          }}
+                        />
+                        {test.formulaSnapshot?.definition &&
+                          ["administrator", "pathologist"].includes(
+                            currentUser?.role,
+                          ) && (
+                            <details className="mt-1 text-xs">
+                              <summary>Manual override</summary>
+                              {test.calculationOverride && (
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(
+                                      currentVals.override?.restore,
+                                    )}
+                                    onChange={(event) =>
+                                      updateFieldValue(
+                                        rowKey,
+                                        "override",
+                                        event.target.checked
+                                          ? { restore: true, reason: "" }
+                                          : undefined,
+                                      )
+                                    }
+                                  />
+                                  Restore automatic calculation on save
+                                </label>
+                              )}
+                              <input
+                                disabled={currentVals.override?.restore}
+                                aria-label="Override value"
+                                value={currentVals.override?.value || ""}
+                                onChange={(event) =>
+                                  updateFieldValue(rowKey, "override", {
+                                    ...currentVals.override,
+                                    value: event.target.value,
+                                  })
+                                }
+                              />
+                              <input
+                                aria-label="Override reason"
+                                placeholder="Reason (required)"
+                                minLength={5}
+                                required={Boolean(
+                                  currentVals.override?.value ||
+                                  currentVals.override?.restore,
+                                )}
+                                value={currentVals.override?.reason || ""}
+                                onChange={(event) =>
+                                  updateFieldValue(rowKey, "override", {
+                                    ...currentVals.override,
+                                    reason: event.target.value,
+                                  })
+                                }
+                              />
+                            </details>
+                          )}
+                      </td>
+                      <td>
+                        <input
+                          name={`${rowKey}-unit`}
+                          value={test.unit || ""}
+                          placeholder="Unit"
+                          disabled
+                          title="Unit is configured in test catalogue"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          name={`${rowKey}-range`}
+                          value={referenceRange}
+                          placeholder="Reference range"
+                          disabled
+                          title="Reference range is configured in test catalogue"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          name={`${rowKey}-remark`}
+                          value={currentVals.remark}
+                          onChange={(e) =>
+                            updateFieldValue(rowKey, "remark", e.target.value)
+                          }
+                          placeholder="Optional remark"
+                        />
+                      </td>
+                    </>
+                  )}
                 </tr>
               );
             })}

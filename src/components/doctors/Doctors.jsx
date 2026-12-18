@@ -92,7 +92,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
           <span>%</span>
         </label>
       </td>
-      <td className="earnings-cell">
+      <td className="earnings-cell
         <b>{formatEarnings(todayEarnings)}</b>
         <small>Today</small>
       </td>
