@@ -135,7 +135,7 @@ export function DoctorSignature() {
   return (
     <img
       className="doctor-signature-canvas"
-      src={`${import.meta.env.BASE_URL}dr-iqra-signature-mark.png`}
+      src={`${import.meta.env.BASE_URL}signature.jpg.jpeg`}
       alt="Authorised doctor's signature"
     />
   );

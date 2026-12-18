@@ -6,7 +6,7 @@ import FormulaMappingReview from "../catalogue/FormulaMappingReview";
 import DynamicResultInput from "./subcomponents/DynamicResultInput";
 import FormulaTooltip from "./subcomponents/FormulaTooltip";
 import FormulaStatus from "./subcomponents/FormulaStatus";
-import { normalizeReportItem } from "../../utils/reportRows";
+import { isTextRemark, normalizeReportItem } from "../../utils/reportRows";
 import { useCalculationPreview } from "./useCalculationPreview";
 import React, {
   useState,
@@ -124,6 +124,7 @@ export default function ResultForm({
               ? []
               : undefined,
         remark: t.remark ?? "",
+        showTextRemark: t.showTextRemark !== false,
       };
     });
     return initial;
@@ -300,8 +301,10 @@ export default function ResultForm({
             ? vals.override
             : undefined,
         remark: vals.remark !== undefined ? vals.remark : (test.remark ?? ""),
+        showTextRemark: isTextRemark(test) ? vals.showTextRemark !== false : undefined,
       };
     });
+  const remarksOnly = orderedRows.length > 0 && orderedRows.every(isTextRemark);
   const services = report.bookedServices || [];
   const grids = widalGroups(observations(), services);
   const parentName = (row) =>
@@ -477,6 +480,7 @@ export default function ResultForm({
           reportItemId: row.reportItemId,
           testName: row.name,
           remark: row.remark,
+          showTextRemark: row.showTextRemark,
           ...(row.formulaSnapshot || row.resultConfig?.control === "calculated"
             ? row.override
               ? { override: row.override }
@@ -675,10 +679,14 @@ export default function ResultForm({
               <th className="th-drag">Order</th>
               <th>Test</th>
               <th>Formula</th>
-              <th>Value</th>
+              <th colSpan={remarksOnly ? 4 : 1}>
+                {remarksOnly ? "Remark" : "Value"}
+              </th>
+              {!remarksOnly && <>
               <th>Unit</th>
               <th>Reference range</th>
               <th>Remark</th>
+              </>}
             </tr>
           </thead>
           <tbody>
@@ -814,6 +822,30 @@ export default function ResultForm({
                       )}
                     />
                   </td>
+                  {isTextRemark(test) ? (
+                    <td colSpan={4} className="text-remark-cell">
+                      <textarea
+                        rows={3}
+                        name={rowKey}
+                        data-report-item-id={test.reportItemId}
+                        aria-label={test.name + " remark"}
+                        placeholder={test.optional || allowPartial ? "Optional remark" : "Enter remark"}
+                        required={!allowPartial && !test.optional}
+                        value={currentVals.value}
+                        onChange={(e) => updateFieldValue(rowKey, "value", e.target.value)}
+                      />
+                      <label>
+                        <input type="checkbox" checked={currentVals.showTextRemark !== false}
+                          onChange={(e) => updateFieldValue(rowKey, "showTextRemark", e.target.checked)} />
+                        Show in report
+                      </label>
+                      {test.remark && <details>
+                        <summary>Existing additional remark</summary>
+                        <textarea aria-label={test.name + " additional remark"} value={currentVals.remark}
+                          onChange={(e) => updateFieldValue(rowKey, "remark", e.target.value)} />
+                      </details>}
+                    </td>
+                  ) : <>
                   <td>
                     <div
                       className={`result-observed-field${abnormal ? " is-abnormal" : ""}`}
@@ -984,6 +1016,7 @@ export default function ResultForm({
                       placeholder="Optional remark"
                     />
                   </td>
+                  </>}
                 </tr>
               );
             })}

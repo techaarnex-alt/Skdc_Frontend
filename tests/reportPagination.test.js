@@ -21,8 +21,8 @@ const fixture = (indices) => {
 };
 
 for (const [indices, expected] of [
-  [[0],[10,6]], [[1],[10]], [[2],[9]], [[3],[6]],
-  [[0,1],[10,6,10]], [[1,2],[10,9]], [[0,1,2],[10,6,10,9]], [[0,1,2,3],[10,6,10,9,6]],
+  [[0],[15,1]], [[1],[10]], [[2],[9]], [[3],[6]],
+  [[0,1],[15,1,10]], [[1,2],[10,9]], [[0,1,2],[15,1,10,9]], [[0,1,2,3],[15,1,10,9,6]],
 ]) {
   test('booked profiles '+indices.join('+')+' use snapshot membership and parameter order', () => {
     const report = fixture(indices);
@@ -49,8 +49,8 @@ test('identical titles stay separate and custom order stays inside each service'
   assert.notEqual(pages[0].sectionIndex,pages[1].sectionIndex);
 });
 
-test('larger services use at most ten standard rows per sheet', () => {
-  for (const [count, expected] of [[11, [10, 1]], [20, [10, 10]], [25, [10, 10, 5]]]) {
+test('larger services use at most fifteen standard rows per sheet', () => {
+  for (const [count, expected] of [[15, [15]], [16, [15, 1]], [31, [15, 15, 1]]]) {
     const service = { serviceId: 's', name: 'Investigation' };
     const tests = Array.from({ length: count }, (_, i) => ({ reportItemId: String(i), bookedServiceId: 's', displayOrder: i }));
     assert.deepEqual(planReportPages({ bookedServices: [service], tests }).map((page) => page.rows.length), expected);
@@ -61,17 +61,17 @@ test('measured overflow joins the next sheet of the same service in order', () =
   const report = fixture([0, 1, 2, 3]);
   const original = planReportPages(report);
   const pages = splitReportPage(original, 0);
-  assert.deepEqual(pages.map((page) => page.rows.length), [9, 7, 10, 9, 6]);
+  assert.deepEqual(pages.map((page) => page.rows.length), [14, 2, 10, 9, 6]);
   assert.deepEqual(pages.flatMap((page) => page.rows), original.flatMap((page) => page.rows));
 });
 
 test('overflow passes through full continuation sheets without entering another service', () => {
-  const pages = [[10, 0], [10, 0], [5, 0], [9, 1]].map(([size, sectionIndex], index) => ({
+  const pages = [[15, 0], [15, 0], [5, 0], [6, 1]].map(([size, sectionIndex], index) => ({
     sectionIndex,
-    rows: Array.from({ length: size }, (_, row) => index * 10 + row),
+    rows: Array.from({ length: size }, (_, row) => index * 15 + row),
   }));
   const reflowed = splitReportPage(pages, 0);
-  assert.deepEqual(reflowed.map((page) => page.rows.length), [9, 10, 6, 9]);
+  assert.deepEqual(reflowed.map((page) => page.rows.length), [14, 15, 6, 6]);
   assert.deepEqual(reflowed.flatMap((page) => page.rows), pages.flatMap((page) => page.rows));
   assert.equal(reflowed.at(-1), pages.at(-1));
 });

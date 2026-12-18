@@ -1,3 +1,10 @@
+// Text parameters use the observation itself as the printable remark.
+export function isTextRemark(row) {
+  return row.inputType === 'text' && !row.formulaSnapshot && !row.widal &&
+    row.testType !== 'document' && !row.legacyResultOptions?.length &&
+    (!row.resultConfig?.control || ['text', 'textarea'].includes(row.resultConfig.control));
+}
+
 export function normalizeReportItem(item, previous = {}) {
   return {
     ...previous,
@@ -16,6 +23,7 @@ export function normalizeReportItem(item, previous = {}) {
     parentPanelName: item.parentPanelName ?? previous.parentPanelName,
     displayOrder: item.displayOrder ?? previous.displayOrder,
     inputType: item.inputType ?? previous.inputType,
+    showTextRemark: item.showTextRemark ?? previous.showTextRemark ?? true,
     resultConfig: item.resultConfig ?? previous.resultConfig,
     legacyResultOptions: item.legacyResultOptions ?? previous.legacyResultOptions,
     selectedOptions: item.selectedOptions ?? previous.selectedOptions,
@@ -32,6 +40,8 @@ export function normalizeReportItem(item, previous = {}) {
     resultFlag: item.resultFlag ?? previous.resultFlag,
     optional: item.optional ?? previous.optional,
     value: item.value ?? previous.value ?? '',
+    method: item.methodSnapshot ?? item.method ?? previous.method,
+    interpretation: item.interpretation ?? previous.interpretation,
     remark: item.remark ?? previous.remark ?? '',
   };
 }

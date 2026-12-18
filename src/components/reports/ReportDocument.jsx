@@ -13,29 +13,17 @@ import {
   isAbnormalResult,
   resolveReferenceRange,
 } from "../../utils/genderReferenceRanges";
-import { DoctorSignature, LetterheadLogo } from "../common/Icons";
+import { DoctorSignature } from "../common/Icons";
 import ReportBarcode from "./ReportBarcode";
+import { DEFAULT_LAB_PROFILE } from "../../constants";
+import { isTextRemark } from "../../utils/reportRows";
+import "./ReportTypography.css";
 import "./ReportDocument.css";
 
-const reportTimeFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-function formatReportedOn({ reportedOn, finalisedAt }) {
-  const value = String(reportedOn || date()).trim();
-  const reportedDate = value.replace(
-    /^(\d{2})\/(\d{2})\/(\d{4})\b/,
-    "$1-$2-$3",
-  );
-  if (!finalisedAt || /\d{1,2}:\d{2}/.test(value)) return reportedDate;
-
-  const timestamp = new Date(finalisedAt);
-  if (Number.isNaN(timestamp.getTime())) return reportedDate;
-
-  return `${reportedDate}, ${reportTimeFormat.format(timestamp)}`;
+function formatReportedOn({ reportedOn }) {
+  return String(reportedOn || date()).trim()
+    .replace(/(?:,\s*|\s+|T)\d{1,2}:\d{2}.*$/, "")
+    .replace(/\//g, "-");
 }
 
 function formatPatientCardValue(value) {
@@ -45,390 +33,202 @@ function formatPatientCardValue(value) {
       index % 2 === 0 ? (
         part
       ) : (
-        <span className="patient-card-digits" key={index}>
+        <span className="lab-digits" key={index}>
           {part}
         </span>
       ),
     );
 }
 
-function formatReportPatientName(patient) {
-  return patientName({
-    ...patient,
-    name: String(patient.name ?? "")
-      .toLowerCase()
-      .replace(/(^|[\s-])\p{L}/gu, (initial) => initial.toUpperCase()),
-  });
+
+function Field({ label, value, name }) {
+  return <div className="lab-field">
+    <span>{label}</span><span>:</span>
+    <span className={name ? "lab-name" : ""}>{formatPatientCardValue(value ?? "—")}</span>
+  </div>;
 }
 
-export default function ReportDocument({
-  report,
-  patient,
-  labProfile = {},
-  withoutLetterhead = false,
-  pdfExport = false,
-}) {
+function PatientHeader({ patient, report }) {
+  const age = [patient.age, patient.ageUnit || "Years"].join(" ");
+  const status = report.status !== "Final" ? "Draft" : report.isPartial ? "Partial" : "Verified";
+  return <>
+    <section className="lab-patient">
+      <div>
+        <Field label="Patient ID" value={patient.id} />
+        <Field label="Patient Name" value={patientName(patient)} name />
+        <Field label="Mobile No" value={patient.mobile} />
+        <Field label="Age / Gender" value={[patient.age != null && age, patient.gender].filter(Boolean).join(" / ")} />
+        <Field label="Referred By" value={patient.reference || "Self"} />
+      </div>
+      <div>
+        <Field label="Report No." value={report.number} />
+        <Field label="Reported On" value={formatReportedOn(report)} />
+        <Field label="Sample Type" value={report.sampleType || patient.sampleType} />
+        <Field label="Address" value={patient.address} />
+        <ReportBarcode reportNumber={report.number} />
+      </div>
+    </section>
+    <div className="lab-title">
+      <span>Laboratory Examination Report</span><span>{status} laboratory result</span>
+    </div>
+  </>;
+}
+
+function Signatures({ profile, page, count }) {
+  const [name, ...degrees] = (profile.authorisedSignatory || "").split(/,\s*/);
+  const doctor = name ? { name, degrees: degrees.join(", ") || (profile.signatory?.name === name ? profile.signatory.degrees : "") }
+    : profile.signatory || DEFAULT_LAB_PROFILE.signatory;
+  const image = profile.signatureAssetUrl || profile.signatory?.signatureAssetUrl;
+  return <footer className="lab-signatures">
+    <div className="lab-incharge"><b>CHECKED BY</b></div>
+    <div className="lab-doctor">
+      <div className="lab-mark">{image ? <img crossOrigin="anonymous" src={image} alt="Signature" /> :
+        doctor.name === DEFAULT_LAB_PROFILE.signatory.name ? <DoctorSignature /> : null}</div>
+      <div className="lab-role">PATHOLOGIST</div>
+      <div>{doctor.name}</div><div>{doctor.degrees}</div>
+    </div>
+    <div className="lab-page-number">Page {page} of {count}</div>
+  </footer>;
+}
+
+function prepareRow(row, patient, report) {
+  if (isTextRemark(row)) {
+    return { ...row, textRemark: true, resultDisplay: row.resultDisplay || row.value };
+  }
+  const printRange = resolveReferenceRange(row, { patient, report }).range;
+  const abnormal = isAbnormalResult(row, { patient, report });
+  const resultDisplay = String(row.resultDisplay ?? "").trim() ? row.resultDisplay : row.value;
+  const narrative = row.testType === "document" || row.inputType === "multiline" ||
+    row.resultConfig?.control === "document" || String(resultDisplay ?? "").length > 200;
+  return { ...row, printRange, abnormal, resultDisplay, narrative };
+}
+
+function Results({ rows, heading }) {
+  return <>
+    <table className="lab-results">
+      <colgroup>{["30%", "13%", "12%", "45%"].map(width => <col key={width} style={{width}} />)}</colgroup>
+      <thead>
+        <tr><td colSpan="4">{heading}</td></tr>
+        {rows.some(({row}) => !row.textRemark) &&
+          <tr><th>Test Description</th><th>Value</th><th>Units</th><th>Biological Reference Range</th></tr>}
+      </thead>
+      <tbody>
+        {rows.map(({row, key, continuation}) => row.textRemark ? (
+          <tr key={key} className="lab-text-remark" data-report-item-id={continuation ? undefined : row.reportItemId}>
+            <td>{row.name}{continuation && " (Continued)"}</td>
+            <td colSpan={3}>
+              <div>{row.resultDisplay}</div>
+              {row.remark && <div>{row.remark}</div>}
+            </td>
+          </tr>
+        ) : (
+          <React.Fragment key={key}>
+            <tr className={row.abnormal ? "lab-abnormal" : ""} data-report-item-id={continuation ? undefined : row.reportItemId}>
+              <td><span>{row.name || "Investigation"}{continuation && " (Continued)"}</span>
+                {row.method && <small>{row.method}</small>}</td>
+              <td>{!row.narrative && <>
+                <span>{row.resultDisplay === "" || row.resultDisplay == null ? (continuation ? "" : "—") : row.resultDisplay}</span>
+              </>}</td>
+              <td>{!continuation && row.unit}</td>
+              <td>{row.printRange}</td>
+            </tr>
+            {((row.narrative && String(row.resultDisplay ?? "").length > 0) || !!row.remark) &&
+              <tr className="lab-note"><td colSpan="4">
+                {row.narrative && <div>{row.resultDisplay}</div>}
+                {row.remark && <div>{row.remark}</div>}
+              </td></tr>}
+          </React.Fragment>
+        ))}
+      </tbody>
+    </table>
+    {rows.map(({row,key}) => row.interpretation && <div className="lab-interpretation" key={key}>
+      <b>Interpretation{rows.length > 1 && " — " + row.name}</b>
+      <div>{row.interpretation}</div>
+    </div>)}
+  </>;
+}
+
+export default function ReportDocument({ report, patient, labProfile = {}, withoutLetterhead = false, pdfExport = false }) {
   const stackRef = useRef(null);
-  const initial = useMemo(
-    () => planReportPages(report || {}),
-    [
-      report,
-      patient?.gender,
-      patient?.age,
-      patient?.ageUnit,
-      withoutLetterhead,
-      pdfExport,
-    ],
-  );
+  const initial = useMemo(() => {
+    const plan = planReportPages(report || {});
+    return plan.map((page, i) => ({
+      ...page,
+      rows: page.rows.map((entry, j) => {
+        const row = prepareRow(entry.row, patient || {}, report);
+        if (report.interpretation && i === plan.length - 1 && j === page.rows.length - 1) {
+          row.interpretation = [row.interpretation, report.interpretation].filter(Boolean).join("\n");
+        }
+        return { ...entry, row };
+      }),
+    }));
+  }, [report, patient, withoutLetterhead, pdfExport]);
   const [layout, setLayout] = useState(null);
   const measured = layout?.initial === initial ? layout : null;
   const pages = measured?.pages || initial;
 
   useEffect(() => {
-    let mounted = true;
-    document.fonts?.ready.then(() => {
-      if (mounted) setLayout(null);
-    });
-    const reflow = () => setLayout(null);
-    window.addEventListener("resize", reflow);
-    return () => {
-      mounted = false;
-      window.removeEventListener("resize", reflow);
-    };
+    let active = true;
+    document.fonts.load('14px "Playfair Display"').then(() => document.fonts.ready)
+      .then(() => { if (active) setLayout({ initial, pages: initial }); })
+      .catch(() => { if (active) setLayout({ initial, pages: initial, error: "font" }); });
+    return () => { active = false; };
   }, [initial]);
 
   useLayoutEffect(() => {
-    if (!stackRef.current || measured?.ready) return;
-    const sheets = Array.from(
-      stackRef.current.querySelectorAll(".report-paper"),
-    );
-    const overflowingPages = sheets.flatMap((sheet, index) => {
-      const table = sheet.querySelector(".report-table, .widal-print");
-      const end = sheet.querySelector(".report-end");
-      const signature = sheet.querySelector(".signature");
-      const footerTop = Math.min(
-        signature.getBoundingClientRect().top,
-        end?.getBoundingClientRect().top ?? Infinity,
-      );
-      return table.getBoundingClientRect().bottom > footerTop - 4
-        ? [index]
-        : [];
-    });
-    if (!overflowingPages.length) {
+    if (!stackRef.current || !measured || measured.ready || measured.error) return;
+    const sheets = [...stackRef.current.querySelectorAll(".report-paper")];
+    for (const sheet of sheets) {
+      for (const tr of sheet.querySelectorAll(".lab-results tbody tr:not(.lab-note)")) {
+        const wrapped = [...tr.cells].some(cell => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getBoundingClientRect().height > 18;
+        });
+        tr.classList.toggle("lab-wrapped", wrapped);
+      }
+    }
+    const overflowing = sheets.flatMap((sheet, index) =>
+      sheet.querySelector(".lab-body").getBoundingClientRect().bottom >
+      sheet.querySelector(".lab-signatures").getBoundingClientRect().top - 4 ? [index] : []);
+    if (!overflowing.length) {
       setLayout({ initial, pages, ready: true });
       return;
     }
-    const next = overflowingPages.reduceRight(
-      (plan, index) => splitReportPage(plan, index),
-      pages,
-    );
+    const next = overflowing.reduceRight((plan, index) =>
+      sheets[index].querySelector(".widal-print") ? plan : splitReportPage(plan, index), pages);
     if (next === pages) {
-      setLayout({ initial, pages, ready: true, overflow: true });
+      setLayout({ initial, pages, error: "overflow" });
       return;
     }
-    const frame = requestAnimationFrame(() =>
-      setLayout({ initial, pages: next }),
-    );
+    const frame = requestAnimationFrame(() => setLayout({ initial, pages: next }));
     return () => cancelAnimationFrame(frame);
   }, [initial, measured, pages]);
 
   if (!report || !patient) return null;
-
-  const labPhones =
-    labProfile.phones && labProfile.phones.length
-      ? labProfile.phones.join(" · ")
-      : "7380529916 · 8188826799";
-  const labEmail =
-    labProfile.email || "shreekrishnadiagnostic1feb2024@gmail.com";
-  const labAddress =
-    labProfile.address ||
-    "Shop No. 7, 8, BP Square, Kalyanipuram, Haibat Mau Mawaiya, Near SGPGI, Raebareli Road, Lucknow - 226014";
-  return (
-    <div
-      ref={stackRef}
-      data-pagination-state={
-        measured?.overflow
-          ? "overflow"
-          : measured?.ready
-            ? "ready"
-            : "measuring"
-      }
-      className={`report-stack ${
-        withoutLetterhead ? "without-letterhead" : ""
-      } ${pdfExport ? "pdf-export" : ""}`}
-    >
-      {pages.map((chunk, index) => {
-        const widal = widalRows(
-          chunk.title,
-          chunk.rows.map((entry) => entry.row),
-        );
-        const last = index === pages.length - 1;
-        const continued =
-          index > 0 && pages[index - 1].sectionIndex === chunk.sectionIndex;
-        const isTestStart = !continued;
-        const department = String(chunk.department || "").trim();
-        const baseHeading =
-          department &&
-          department.toLowerCase() !== "general" &&
-          department.toLowerCase() !==
-            String(chunk.title || "")
-              .trim()
-              .toLowerCase()
-            ? `${department} : ${chunk.title}`
-            : chunk.title;
-        const heading = baseHeading + (continued ? " (Continued)" : "");
-        // const continued = index > 0 && pages[index - 1].sectionIndex === chunk.sectionIndex;
-        // const heading = chunk.title + (continued ? ' (Continued)' : '');
-        return (
-          <article
-            key={index}
-            className={`report-paper ${
-              isTestStart ? "first-page" : "continuation-page"
-            }`}
-          >
-            <div className="report-art" aria-hidden="true">
-              <img
-                className="report-letterhead-image"
-                src={`${import.meta.env.BASE_URL}skdc-report-letterhead.jpeg`}
-                alt=""
-              />
-              <div className="report-letterhead-clear-area" />
-            </div>
-            <div className="report-watermark" aria-hidden="true" />
-            <div className="report-content">
-              {isTestStart ? (
-                <>
-                  <header className="report-letterhead">
-                    <div className="report-letterhead-brand">
-                      <LetterheadLogo />
-                      <span>
-                        <b>Shree Krishna</b>
-                        <strong>
-                          Diagnostic Center <em>(SKDC)</em>
-                        </strong>
-                      </span>
-                    </div>
-                    <div className="report-letterhead-contact">
-                      <b>
-                        Pathology <i>•</i> Health Care
-                      </b>
-                      <span>{labPhones}</span>
-                      <small>{labEmail}</small>
-                    </div>
-                    <p>{labAddress}</p>
-                  </header>
-                  <section className="patient-card">
-                    <div>
-                      <p>
-                        <b>Patient ID</b>
-                        <span>: {formatPatientCardValue(patient.id)}</span>
-                      </p>
-                      <p>
-                        <b>Patient Name</b>
-                        <span>
-                          :{" "}
-                          <span className="report-patient-name">
-                            {formatPatientCardValue(
-                              formatReportPatientName(patient),
-                            )}
-                          </span>
-                        </span>
-                      </p>
-                      <p>
-                        <b>Mobile No</b>
-                        <span>: {formatPatientCardValue(patient.mobile)}</span>
-                      </p>
-                      <p>
-                        <b>Age / Gender</b>
-                        <span>
-                          : {formatPatientCardValue(patient.age)}{" "}
-                          {formatPatientCardValue(patient.ageUnit || "Years")} /{" "}
-                          {formatPatientCardValue(
-                            String(patient.gender || "").toUpperCase(),
-                          )}
-                        </span>
-                      </p>
-                      <p>
-                        <b>Referred By</b>
-                        <span>
-                          :{" "}
-                          {formatPatientCardValue(patient.reference || "Self")}
-                        </span>
-                      </p>
-                    </div>
-                    <div>
-                      <p>
-                        <b>Lab Code</b>
-                        <span>: {formatPatientCardValue(report.number)}</span>
-                      </p>
-                      <p>
-                        <b>Registered On</b>
-                        <span>
-                          :{" "}
-                          {formatPatientCardValue(
-                            report.registeredOn || patient.registeredOn || "—",
-                          )}
-                        </span>
-                      </p>
-                      <p>
-                        <b>Collected On</b>
-                        <span>
-                          :{" "}
-                          {formatPatientCardValue(
-                            report.collectedOn || patient.collectedOn || "—",
-                          )}
-                        </span>
-                      </p>
-                      <p>
-                        <b>Reported On</b>
-                        <span>
-                          : {formatPatientCardValue(formatReportedOn(report))}
-                        </span>
-                      </p>
-                      <ReportBarcode reportNumber={report.number} />
-                    </div>
-                  </section>
-                  <div className="report-title">
-                    <span>Laboratory Examination Report</span>
-                    <small>
-                      {report.status !== "Final"
-                        ? "Draft"
-                        : report.isPartial
-                          ? "Partial"
-                          : "Verified"}{" "}
-                      laboratory result
-                    </small>
-                  </div>
-                </>
-              ) : (
-                <div className="continuation-title">
-                  {report.isPartial && (
-                    <small>Partial laboratory result </small>
-                  )}
-                  <b>
-                    Report No. : {report.number} ·{" "}
-                    <span className="report-patient-name">
-                      {formatReportPatientName(patient)}
-                    </span>{" "}
-                    ({patient.id})
-                  </b>
-                </div>
-              )}
-              {widal ? (
-                <WidalGrid panel={widal} department={department} />
-              ) : (
-                <table className="report-table">
-                  <thead>
-                    <tr className="department">
-                      <td colSpan="4">{heading}</td>
-                    </tr>
-                    <tr>
-                      <th>Test Description</th>
-                      <th>
-                        <span className="report-observed">
-                          <span className="report-observed-value"> value</span>
-                        </span>
-                      </th>
-                      <th>Units</th>
-                      <th>Biological Reference Range</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {chunk.rows.map(({ row: test, key, continuation }) => {
-                      const rawDisplay = test.resultDisplay;
-                      const hasDisplay =
-                        rawDisplay !== undefined &&
-                        rawDisplay !== null &&
-                        String(rawDisplay).trim() !== "";
-                      const observed = continuation
-                        ? (rawDisplay ?? "")
-                        : hasDisplay
-                          ? rawDisplay
-                          : (test.value ?? "");
-                      const hasObserved =
-                        observed !== undefined &&
-                        observed !== null &&
-                        String(observed).trim() !== "";
-                      const abnormal =
-                        !continuation &&
-                        isAbnormalResult(test, { patient, report });
-                      const referenceRange = continuation
-                        ? ""
-                        : resolveReferenceRange(test, { patient, report })
-                            .range;
-                      const narrative =
-                        test.testType === "document" ||
-                        test.inputType === "multiline" ||
-                        test.resultConfig?.control === "document" ||
-                        String(observed ?? "").length > 200;
-                      return (
-                        <React.Fragment key={key}>
-                          <tr
-                            data-report-item-id={
-                              continuation ? undefined : test.reportItemId
-                            }
-                            className={abnormal ? "out-of-range" : ""}
-                          >
-                            <td>
-                              <b className="report-test-name">
-                                {(test.name || "Investigation").toUpperCase()}
-                                {continuation ? " (Continued)" : ""}
-                              </b>
-                              {/* {!continuation && <small>Method / As per laboratory protocol</small>} */}
-                            </td>
-                            <td>
-                              <span
-                                className={`report-observed${abnormal ? " is-out-of-range" : ""}`}
-                              >
-                                {!narrative && (
-                                  <b className="report-observed-value">
-                                    {hasObserved
-                                      ? observed
-                                      : continuation
-                                        ? ""
-                                        : "—"}
-                                  </b>
-                                )}
-                              </span>
-                            </td>
-                            <td>{continuation ? "" : test.unit}</td>
-                            <td>{referenceRange}</td>
-                          </tr>
-                          {((narrative && hasObserved) || test.remark) && (
-                            <tr className="report-narrative-row">
-                              <td colSpan="4">
-                                {narrative && hasObserved && (
-                                  <div>{observed}</div>
-                                )}
-                                {test.remark && (
-                                  <small className="report-row-remark">
-                                    {test.remark}
-                                  </small>
-                                )}
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-              {last && <div className="report-end">End of Report</div>}
-              <div className="report-checked-by">CHECKED BY</div>
-              <footer className="signature">
-                <span className="signature-image">
-                  <DoctorSignature />
-                </span>
-                <b className="signature-credentials">M.B.B.S., M.D.(PATH)</b>
-              </footer>
-            </div>
-            <div className="report-page-number">
-              Page {index + 1} of {pages.length}
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
+  const asset = labProfile.letterheadAssetUrl;
+  const letterhead = asset && asset !== "/skdc-report-letterhead.jpg"
+    ? asset : import.meta.env.BASE_URL + "skdc-report-letterhead.jpeg";
+  return <div ref={stackRef} data-pagination-state={measured?.error || (measured?.ready ? "ready" : "measuring")}
+    className={`report-stack lab-stack ${withoutLetterhead ? "without-letterhead" : ""} ${pdfExport ? "pdf-export" : ""}`}>
+    {measured?.error && <div role="alert">{measured.error === "font" ? "Report font unavailable." : "Content exceeds the printable area. Export blocked."}</div>}
+    {pages.map((chunk, index) => {
+      const widal = widalRows(chunk.title, chunk.rows.map(entry => entry.row));
+      const continued = pages[index - 1]?.sectionIndex === chunk.sectionIndex;
+      const last = pages[index + 1]?.sectionIndex !== chunk.sectionIndex;
+      const department = chunk.department?.trim();
+      const title = department && !/^general$/i.test(department) && department.toLowerCase() !== chunk.title.toLowerCase()
+        ? department + " : " + chunk.title : chunk.title;
+      return <article key={index} className="report-paper report-page">
+        {!withoutLetterhead && <img crossOrigin="anonymous" className="lab-art" src={letterhead} alt="" />}
+        <div className="lab-body">
+          <PatientHeader report={report} patient={patient} />
+          {widal ? <WidalGrid panel={widal} department={department} /> :
+            <Results rows={chunk.rows} heading={title + (continued ? " (Continued)" : "")} />}
+        </div>
+        {last && report.status === "Final" && !report.isPartial && <div className="lab-end">End of Report</div>}
+        <Signatures profile={labProfile} page={index + 1} count={pages.length} />
+      </article>;
+    })}
+  </div>;
 }

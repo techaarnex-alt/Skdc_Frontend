@@ -3,7 +3,11 @@ export async function waitForReportPages(stack) {
   await document.fonts?.ready;
   for (let frame = 0; frame < 120; frame++) {
     const state = stack.dataset.paginationState;
-    if (state === 'ready') return Array.from(stack.querySelectorAll('.report-paper'));
+    if (state === 'font') throw new Error('Report font failed to load.');
+    if (state === 'ready') {
+      await Promise.all([...stack.querySelectorAll('img')].map(image => image.decode()));
+      if (stack.dataset.paginationState === 'ready') return Array.from(stack.querySelectorAll('.report-paper'));
+    }
     if (state === 'overflow') throw new Error('A report row exceeds the available page space.');
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
@@ -18,10 +22,11 @@ export async function createReportPdf(stack) {
   const width = pdf.internal.pageSize.getWidth();
   const height = pdf.internal.pageSize.getHeight();
   for (const [index, sheet] of sheets.entries()) {
-    const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+    const canvas = await html2canvas(sheet, { scale: 3, useCORS: true, backgroundColor: '#ffffff',
+      onclone: async doc => { await doc.fonts.load('14px "Playfair Display"'); await doc.fonts.ready; } });
     if (!canvas.width || !canvas.height) throw new Error('Report page capture is empty.');
     if (index > 0) pdf.addPage();
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', 0, 0, width, height);
+    pdf.addImage(canvas, 'PNG', 0, 0, width, height, undefined, 'FAST');
     canvas.width = 0;
     canvas.height = 0;
   }

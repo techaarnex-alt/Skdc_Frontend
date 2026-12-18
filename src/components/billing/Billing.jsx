@@ -17,25 +17,43 @@ export default function Billing({
   const onCollect = propOnCollect || app.collectPayment;
   const onInvoice = propOnInvoice || app.openInvoice;
 
-  const [selectedReportId, setSelectedReportId] = useState(() => {
-    if (!reports.length) return '';
-    const pending = reports.find((r) => {
-      const f = Number(r.fee || 0);
-      const d = Number(r.discount || 0);
-      const p = Number(r.paid || 0);
-      return Math.max(0, f - d - p) > 0;
-    });
-    return pending ? pending.id : reports[0].id;
-  });
-
+  const [selectedReportId, setSelectedReportId] = useState('');
   const [patientFilter, setPatientFilter] = useState('');
   const [registerSearch, setRegisterSearch] = useState('');
   const [registerPage, setRegisterPage] = useState(1);
   const [justCollectedId, setJustCollectedId] = useState(null);
 
-  const activeReport =
-    reports.find((r) => r.id === selectedReportId) ||
-    (reports.length ? reports[0] : null);
+  const filterMatch = (report) => {
+    if (!patientFilter.trim()) return true;
+    const p = patients.find((pat) => pat.id === report.patientId);
+    const name = p ? patientName(p) : '';
+    const q = patientFilter.toLowerCase();
+    return (
+      report.number?.toLowerCase().includes(q) ||
+      name.toLowerCase().includes(q) ||
+      p?.mobile?.includes(q) ||
+      p?.id?.toLowerCase().includes(q)
+    );
+  };
+
+  const pendingReports = reports.filter((r) => {
+    const feeNum = Number(r.fee || 0);
+    const discNum = Number(r.discount || 0);
+    const paidNum = Number(r.paid || 0);
+    return Math.max(0, feeNum - discNum - paidNum) > 0;
+  });
+
+  const filteredPending = pendingReports.filter(filterMatch);
+  const completed = justCollectedId && reports.find(report =>
+    report.id === justCollectedId && !pendingReports.includes(report));
+  const activeReport = filteredPending.find(report => report.id === selectedReportId) ||
+    (completed ? null : filteredPending[0]);
+
+  const selectBill = (id) => {
+    setJustCollectedId(null);
+    setSelectedReportId(id);
+  };
+
   const activePatient = activeReport
     ? patients.find((p) => p.id === activeReport.patientId)
     : null;
@@ -43,16 +61,8 @@ export default function Billing({
   const reportFee = Number(activeReport?.fee || 0);
   const reportDisc = Number(activeReport?.discount || 0);
   const prevPaid = Number(activeReport?.paid || 0);
-  const reportPaid = prevPaid;
   const netTotal = Math.max(0, reportFee - reportDisc);
   const currentDue = Math.max(0, netTotal - prevPaid);
-
-  const isCollected = Boolean(
-    activeReport &&
-    ((activeReport.id === justCollectedId && currentDue === 0) ||
-      (activeReport.isCollected && currentDue === 0) ||
-      (prevPaid > 0 && currentDue === 0))
-  );
 
   const [total, setTotal] = useState(() =>
     activeReport ? Number(activeReport.fee || 0).toFixed(2) : '0.00'
@@ -131,7 +141,7 @@ export default function Billing({
 
   const handleSavePayment = (event) => {
     event?.preventDefault?.();
-    if (!activeReport || isCollected) return;
+    if (!activeReport) return;
     if (numCollecting <= 0) {
       alert('Please enter an amount to collect.');
       return;
@@ -145,36 +155,6 @@ export default function Billing({
       paymentMode,
     });
   };
-
-  const filterMatch = (report) => {
-    if (!patientFilter.trim()) return true;
-    const p = patients.find((pat) => pat.id === report.patientId);
-    const name = p ? patientName(p) : '';
-    const q = patientFilter.toLowerCase();
-    return (
-      report.number?.toLowerCase().includes(q) ||
-      name.toLowerCase().includes(q) ||
-      p?.mobile?.includes(q) ||
-      p?.id?.toLowerCase().includes(q)
-    );
-  };
-
-  const pendingReports = reports.filter((r) => {
-    const feeNum = Number(r.fee || 0);
-    const discNum = Number(r.discount || 0);
-    const paidNum = Number(r.paid || 0);
-    return Math.max(0, feeNum - discNum - paidNum) > 0;
-  });
-
-  const settledReports = reports.filter((r) => {
-    const feeNum = Number(r.fee || 0);
-    const discNum = Number(r.discount || 0);
-    const paidNum = Number(r.paid || 0);
-    return Math.max(0, feeNum - discNum - paidNum) === 0;
-  });
-
-  const filteredPending = pendingReports.filter(filterMatch);
-  const filteredSettled = settledReports.filter(filterMatch);
 
   const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
   const registerQuery = registerSearch.trim().toLowerCase();
@@ -204,10 +184,14 @@ export default function Billing({
               <select
                 className="billing-receipt-patient-select"
                 value={activeReport?.id || ''}
-                onChange={(event) => setSelectedReportId(event.target.value)}
+                disabled={!filteredPending.length}
+                onChange={(event) => selectBill(event.target.value)}
               >
-                {!reports.length && (
-                  <option value="">No billing records found</option>
+                {!activeReport && (
+                  <option value="" disabled>
+                    {!pendingReports.length ? 'No outstanding dues' :
+                      !filteredPending.length ? 'No matching pending bills' : 'Select a pending bill'}
+                  </option>
                 )}
                 {filteredPending.length > 0 && (
                   <optgroup label="⚠️ Outstanding Dues">
@@ -234,35 +218,19 @@ export default function Billing({
                     })}
                   </optgroup>
                 )}
-                {filteredSettled.length > 0 && (
-                  <optgroup label="✓ Settled / Fully Paid">
-                    {filteredSettled.map((report) => {
-                      const patient = patients.find(
-                        (p) => p.id === report.patientId
-                      );
-                      const pName = patient
-                        ? patientName(patient)
-                        : 'Patient unavailable';
-                      const feeNum = Number(report.fee || 0);
-                      return (
-                        <option key={report.id} value={report.id}>
-                          {pName} · {report.number} (₹{feeNum.toFixed(2)} ·
-                          Fully Paid)
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
               </select>
             </label>
 
-            {reports.length > 4 && (
+            {(pendingReports.length > 4 || patientFilter) && (
               <div className="billing-receipt-filter-box">
                 <input
                   type="text"
                   placeholder="Filter patient / report..."
                   value={patientFilter}
-                  onChange={(e) => setPatientFilter(e.target.value)}
+                  onChange={(e) => {
+                    setPatientFilter(e.target.value);
+                    selectBill('');
+                  }}
                   className="billing-filter-input"
                   aria-label="Filter patient or report"
                 />
@@ -291,18 +259,15 @@ export default function Billing({
               <span>
                 Report no: <b>{activeReport.number}</b>
               </span>
-              {currentDue > 0 ? (
-                <span className="due-badge">
-                  Outstanding Due: ₹{currentDue.toFixed(2)}
-                </span>
-              ) : (
-                <span className="status final">✓ Fully Paid</span>
-              )}
+              <span className="due-badge">
+                Outstanding Due: ₹{currentDue.toFixed(2)}
+              </span>
             </div>
           )}
         </div>
 
-        {prevPaid > 0 && currentDue > 0 && (
+        {activeReport && <>
+        {prevPaid > 0 && (
           <div className="billing-due-alert-banner">
             <span className="billing-due-icon">₹</span>
             <div className="billing-due-text">
@@ -333,7 +298,7 @@ export default function Billing({
               value={total}
               onChange={(e) => handleTotalChange(e.target.value)}
               placeholder="0.00"
-              disabled={isCollected || prevPaid > 0}
+              disabled={prevPaid > 0}
               title={
                 prevPaid > 0
                   ? 'Total billed is locked because a payment was already recorded'
@@ -352,7 +317,7 @@ export default function Billing({
               value={discount}
               onChange={(e) => handleDiscountChange(e.target.value)}
               placeholder="0.00"
-              disabled={isCollected || prevPaid > 0}
+              disabled={prevPaid > 0}
               title={
                 prevPaid > 0
                   ? 'Discount is locked because a payment was already recorded'
@@ -386,13 +351,11 @@ export default function Billing({
               value={collectingNow}
               onChange={(e) => setCollectingNow(e.target.value)}
               placeholder="0.00"
-              disabled={isCollected}
               required
             />
           </div>
         </div>
 
-        {!isCollected && (
           <div className="billing-calc-summary">
             <span>
               Total Bill: <b>₹{numTotal.toFixed(2)}</b>
@@ -430,7 +393,6 @@ export default function Billing({
               </b>
             </span>
           </div>
-        )}
 
         <div className="billing-receipt-bottom-row">
           <div className="billing-receipt-field">
@@ -438,7 +400,6 @@ export default function Billing({
             <select
               value={paymentMode}
               onChange={(e) => setPaymentMode(e.target.value)}
-              disabled={isCollected}
             >
               <option value="Cash">Cash</option>
               <option value="UPI">UPI</option>
@@ -466,60 +427,37 @@ export default function Billing({
           <div className="billing-receipt-actions">
             <button
               type="submit"
-              className={`billing-btn-save ${isCollected ? 'billing-btn-collected' : ''
-                }`}
-              disabled={isCollected || !activeReport || numCollecting <= 0}
-              title={
-                isCollected
-                  ? 'Payment has already been completed in full'
-                  : 'Record payment'
-              }
+              className="billing-btn-save"
+              disabled={numCollecting <= 0}
+              title="Record payment"
             >
-              {isCollected
-                ? '✓ Paid in Full'
-                : prevPaid > 0
+              {prevPaid > 0
                   ? `Collect Due ₹${numCollecting.toFixed(2)}`
                   : liveRemainingDue > 0
                     ? `Collect ₹${numCollecting.toFixed(2)} (Partial Payment)`
                     : `Collect ₹${numCollecting.toFixed(2)} (Full Payment)`}
             </button>
-            <button
-              type="button"
-              className="secondary billing-btn-invoice"
-              disabled={!activeReport || currentDue > 0}
-              title={
-                currentDue > 0
-                  ? `Cannot generate invoice: Outstanding balance due of ₹${currentDue.toFixed(
-                    2
-                  )}. Complete full payment to generate the ₹${reportFee.toFixed(
-                    2
-                  )} Tax Invoice.`
-                  : `View or print full ₹${reportFee.toFixed(2)} Tax Invoice`
-              }
-              onClick={() => onInvoice(activeReport)}
-            >
-              View / Print Invoice
-            </button>
           </div>
         </div>
+        </>}
 
-        {isCollected && (
+        {completed && (
           <div className="billing-collected-banner">
             <span className="billing-collected-icon">✓</span>
             <div className="billing-collected-text">
               <strong>Payment Completed in Full</strong>
               <span>
-                Total service bill of ₹{reportFee.toFixed(2)} is fully paid (₹
-                {reportPaid.toFixed(2)} received) via{' '}
-                {activeReport?.paymentMethod || paymentMode} on{' '}
-                {activeReport?.paidOn || 'record'}. Outstanding due is ₹0.00.
+                Bill {completed.number} is fully paid (₹
+                {Number(completed.paid).toFixed(2)} received) via{' '}
+                {completed.paymentMethod || paymentMode} on{' '}
+                {completed.paidOn || 'record'}. Outstanding due is ₹0.00.
               </span>
             </div>
             <button
               type="button"
               className="billing-btn-save"
               style={{ marginLeft: 'auto', background: '#0d9488' }}
-              onClick={() => onInvoice(activeReport)}
+              onClick={() => onInvoice(completed)}
             >
               🖨️ View / Print Tax Invoice
             </button>
@@ -574,10 +512,12 @@ export default function Billing({
                       key={report.id}
                       className={isSelected ? 'billing-row-selected' : ''}
                       onClick={() => {
-                        setSelectedReportId(report.id);
+                        if (reportDue <= 0) return;
+                        setPatientFilter('');
+                        selectBill(report.id);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      style={{ cursor: 'pointer' }}
+                      style={{ cursor: reportDue > 0 ? 'pointer' : 'default' }}
                     >
                       <td>
                         <b>{report.number}</b>

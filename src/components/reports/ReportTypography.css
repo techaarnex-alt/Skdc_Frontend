@@ -1,0 +1,51 @@
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/fonts/PlayfairDisplay-VariableFont_wght.ttf") format("truetype");
+  font-weight: 400 900;
+  font-display: block;
+}
+
+.lab-stack .report-page {
+  --sans: Arial, Helvetica, sans-serif;
+  font: 400 10px var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+.report-page .lab-field {
+  font: 400 14px/1.45 "Playfair Display", Georgia, serif;
+  color: #000;
+  letter-spacing: normal;
+}
+.lab-field > :first-child { text-transform: uppercase; letter-spacing: .03em; }
+.lab-field .lab-name { font: 700 14px/1.45 "Times New Roman", Times, serif; }
+.lab-field .lab-digits { font: 400 14px/1.45 var(--sans); }
+.lab-code { font: 400 8px var(--sans); color: #000; text-align: center; }
+.lab-title { font-size: 14px; font-weight: 700; color: var(--heading); letter-spacing: .02em; text-transform: uppercase; }
+.lab-title > :last-child { font: 400 9px var(--sans); color: #63789f; letter-spacing: .02em; text-align: right; }
+.report-page .lab-results { font: 400 13px var(--sans); color: var(--ink); }
+.report-page .lab-results thead td {
+  font: 800 var(--department-size)/normal var(--sans);
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--heading);
+}
+.report-page .lab-results th {
+  font: 700 9.5px/1.15 var(--sans);
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.lab-results tbody td:first-child > span { text-transform: uppercase; color: black; }
+.lab-results tbody td > span { letter-spacing: .015em; }
+.lab-results td small { display: block; font: 400 9px var(--sans); color: #6a7c99; }
+.lab-results .lab-abnormal td:first-child > span { color: #111827; font-weight: 700; }
+.lab-results .lab-abnormal td:nth-child(2) > span { color: #000; font-weight: 700; }
+.lab-results .lab-abnormal small { color: #4d5d76; }
+.lab-results .lab-note td, .lab-interpretation { font: 400 10px var(--sans); text-align: left; }
+.lab-end { font-size: 8px; font-weight: 700; color: #60728e; letter-spacing: .12em; text-transform: uppercase; }
+.lab-incharge { font-size: 8px; color: #1f4a44; }
+.lab-incharge b { display: block; text-transform: uppercase; letter-spacing: .04em; }
+.lab-doctor { color: #273b61; font: 700 10px/1.28 var(--sans); }
+.without-letterhead .lab-doctor { line-height: 1.22; }
+.lab-doctor .lab-role { font-size: 9px; }
+.lab-page-number { font: 400 9px var(--sans); letter-spacing: .02em; color: #4b5d78; }

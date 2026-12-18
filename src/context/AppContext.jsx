@@ -420,6 +420,8 @@ export function AppProvider({ children }) {
 
       if (fetchedLab) {
         setLabProfile({
+          letterheadAssetUrl: fetchedLab.letterheadAssetUrl,
+          signatureAssetUrl: fetchedLab.signatureAssetUrl,
           name: fetchedLab.name || 'Shree Krishna Diagnostic Center (SKDC)',
           tagline:
             fetchedLab.tagline || 'Pathology & Healthcare Diagnostic Centre',
@@ -1232,6 +1234,7 @@ export function AppProvider({ children }) {
             ? (t.override ? { override: t.override } : {})
             : t.widal ? { widal: t.widal } : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
           remark: t.remark,
+          showTextRemark: t.showTextRemark,
         }));
         finalized = await api.finalizeReport(targetId, {
           expectedVersion: report.version,
@@ -1914,6 +1917,8 @@ export function AppProvider({ children }) {
         setLabProfile((prev) => ({
           ...prev,
           name: lab.name || prev.name,
+          letterheadAssetUrl: lab.letterheadAssetUrl || prev.letterheadAssetUrl,
+          signatureAssetUrl: lab.signatureAssetUrl || prev.signatureAssetUrl,
           address: lab.address || prev.address,
           phones:
             lab.phones && lab.phones.length ? lab.phones : prev.phones,

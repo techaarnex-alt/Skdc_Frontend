@@ -21,14 +21,19 @@ export default function ReportBarcode({ reportNumber }) {
     1,
   ]);
 
+  let x = 10;
+  const bars = elements.map((width, index) => {
+    const left = x;
+    x += width;
+    return index % 2 ? null : <rect key={index} x={left} width={width} height="26" />;
+  });
   return (
-    <p className="report-barcode">
-      <span className="report-barcode-bars" aria-hidden="true">
-        {elements.map((width, index) => (
-          <span key={index} style={{ flexGrow: width }} />
-        ))}
-      </span>
-      <span className="report-barcode-value">{value}</span>
-    </p>
+    <div className="lab-code">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${x + 10} 26`}
+        width="100%" height="26" preserveAspectRatio="none" fill="black" aria-hidden="true">
+        {bars}
+      </svg>
+      {value}
+    </div>
   );
 }
