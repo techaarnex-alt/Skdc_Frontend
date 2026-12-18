@@ -1,5 +1,6 @@
 import ParameterConfigPanel from "./ParameterConfigPanel";
 import React, { useEffect, useState } from "react";
+import { scheduleCatalogueRead } from "./scheduleCatalogueRead";
 import { api } from "../../api";
 import {
   parameterDragHandle,
@@ -36,30 +37,21 @@ export default function TestView({
   const [orderMessage, setOrderMessage] = useState("");
 
   useEffect(() => {
-    let isMounted = true;
     setLoading(true);
     setError("");
     setOrderedParameters(null);
     setOrderMessage("");
 
-    api
-      .getCatalogueTest(testId)
-      .then((data) => {
-        if (isMounted) {
-          setTest(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err.message || "Failed to load test details");
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    return scheduleCatalogueRead(async (signal) => {
+      try {
+        const data = await api.getCatalogueTest(testId, signal);
+        if (!signal.aborted) setTest(data);
+      } catch (err) {
+        if (!signal.aborted) setError(err.message || "Failed to load test details");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    });
   }, [testId]);
 
   if (loading) {

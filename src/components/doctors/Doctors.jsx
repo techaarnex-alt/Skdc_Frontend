@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import React, { useState, useEffect } from "react";
+import { useApp } from "../../context/AppContext";
 import {
   startOfDay,
   earningsForPeriod,
   dateFromRecord,
-} from '../../utils/helpers';
-import './Doctors.css';
+} from "../../utils/helpers";
+import "./Doctors.css";
 
 export function DoctorRow({ doctor, reports, onSave }) {
   const [draft, setDraft] = useState(doctor);
@@ -15,14 +15,12 @@ export function DoctorRow({ doctor, reports, onSave }) {
     setDraft((current) => ({ ...current, [field]: value }));
 
   const isChanged = [
-    'name',
-    'specialty',
-    'mobile',
-    'address',
-    'referralPercentage',
-  ].some(
-    (field) => String(draft[field] ?? '') !== String(doctor[field] ?? '')
-  );
+    "name",
+    "specialty",
+    "mobile",
+    "address",
+    "referralPercentage",
+  ].some((field) => String(draft[field] ?? "") !== String(doctor[field] ?? ""));
 
   const today = startOfDay(new Date());
   const weekStart = new Date(today);
@@ -34,10 +32,10 @@ export function DoctorRow({ doctor, reports, onSave }) {
   const todayEarnings = earningsForPeriod(
     reports.filter(
       (report) =>
-        dateFromRecord(report.createdOn)?.getTime() === today.getTime()
+        dateFromRecord(report.createdOn)?.getTime() === today.getTime(),
     ),
     doctor.id,
-    today
+    today,
   );
   const weeklyEarnings = earningsForPeriod(reports, doctor.id, weekStart);
   const monthlyEarnings = earningsForPeriod(reports, doctor.id, monthStart);
@@ -48,7 +46,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
         <input
           aria-label={`Name for ${doctor.name}`}
           value={draft.name}
-          onChange={(event) => update('name', event.target.value)}
+          onChange={(event) => update("name", event.target.value)}
           placeholder="Doctor or clinic name"
         />
         <small>{doctor.doctorCode} · Referring doctor</small>
@@ -57,7 +55,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
         <input
           aria-label={`Specialty for ${doctor.name}`}
           value={draft.specialty}
-          onChange={(event) => update('specialty', event.target.value)}
+          onChange={(event) => update("specialty", event.target.value)}
           placeholder="Specialty"
         />
       </td>
@@ -65,7 +63,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
         <input
           aria-label={`Mobile for ${doctor.name}`}
           value={draft.mobile}
-          onChange={(event) => update('mobile', event.target.value)}
+          onChange={(event) => update("mobile", event.target.value)}
           inputMode="numeric"
           placeholder="Mobile number"
         />
@@ -74,11 +72,11 @@ export function DoctorRow({ doctor, reports, onSave }) {
         <input
           aria-label={`Clinic address for ${doctor.name}`}
           value={draft.address}
-          onChange={(event) => update('address', event.target.value)}
+          onChange={(event) => update("address", event.target.value)}
           placeholder="Clinic / hospital address"
         />
       </td>
-      <td>
+      {/* <td>
         <label className="percentage-field">
           <input
             aria-label={`Referral percentage for ${doctor.name}`}
@@ -88,7 +86,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
             step="0.01"
             value={draft.referralPercentage}
             onChange={(event) =>
-              update('referralPercentage', event.target.value)
+              update("referralPercentage", event.target.value)
             }
           />
           <span>%</span>
@@ -105,7 +103,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
       <td className="earnings-cell">
         <b>{formatEarnings(monthlyEarnings)}</b>
         <small>This month</small>
-      </td>
+      </td> */}
       <td>
         <button
           type="button"
@@ -143,26 +141,17 @@ export default function Doctors({
         <header>
           <div>
             <h2>Add referring doctor</h2>
-            <p>
-              Save the clinic contact details for future reference.
-            </p>
+            <p>Save the clinic contact details for future reference.</p>
           </div>
         </header>
         <div className="form-grid doctor-add-grid">
           <label>
             Doctor name
-            <input
-              name="name"
-              placeholder="e.g. Dr. A. Sharma"
-              required
-            />
+            <input name="name" placeholder="e.g. Dr. A. Sharma" required />
           </label>
           <label>
             Specialty
-            <input
-              name="specialty"
-              placeholder="e.g. General Medicine"
-            />
+            <input name="specialty" placeholder="e.g. General Medicine" />
           </label>
           <label>
             Mobile
@@ -174,10 +163,7 @@ export default function Doctors({
           </label>
           <label className="wide">
             Clinic address
-            <input
-              name="address"
-              placeholder="Clinic / hospital address"
-            />
+            <input name="address" placeholder="Clinic / hospital address" />
           </label>
         </div>
         <button className="doctor-save-button">Save doctor</button>
@@ -203,10 +189,10 @@ export default function Doctors({
                 <th>Specialty</th>
                 <th>Mobile</th>
                 <th>Clinic address</th>
-                <th>Referral percentage</th>
-                <th>Today</th>
-                <th>This week</th>
-                <th>This month</th>
+                {/* <th>Referral percentage</th> */}
+                {/* <th>Today</th> */}
+                {/* <th>This week</th> */}
+                {/* <th>This month</th> */}
                 <th aria-label="Save doctor" />
               </tr>
             </thead>

@@ -343,27 +343,18 @@ const backendApi = {
   },
 
   // Nested Test Catalogue API
-  async getCatalogueCategories() {
-    const res = await session.request(`${API_BASE}/test-catalogue/categories`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+  getCatalogueCategories(signal) {
+    return request('/test-catalogue/categories', 'GET', undefined, signal);
   },
 
-  async getCatalogueTests(category = 'All', params = {}) {
+  getCatalogueTests(category = 'All', params = {}, signal) {
     const query = new URLSearchParams(params).toString();
     const cat = encodeURIComponent(category || 'All');
-    const res = await session.request(`${API_BASE}/test-catalogue/categories/${cat}/tests?${query}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+    return request(`/test-catalogue/categories/${cat}/tests?${query}`, 'GET', undefined, signal);
   },
 
-  async getCatalogueTest(testId) {
-    const res = await session.request(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+  getCatalogueTest(testId, signal) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}`, 'GET', undefined, signal);
   },
 
   async createCatalogueTest(category, payload) {

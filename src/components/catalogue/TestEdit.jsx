@@ -1,5 +1,6 @@
 import ParameterConfigPanel from "./ParameterConfigPanel";
 import React, { useState, useEffect } from "react";
+import { scheduleCatalogueRead } from "./scheduleCatalogueRead";
 import { api } from "../../api";
 import { REQUIRED_CATEGORIES } from "./CategoryNav";
 // import { TEST_SAMPLE_TYPES } from "../../constants";
@@ -76,9 +77,10 @@ export default function TestEdit({
     if (!isNew && testId) {
       setLoading(true);
       setError("");
-      api
-        .getCatalogueTest(testId)
-        .then((data) => {
+      return scheduleCatalogueRead(async (signal) => {
+        try {
+          const data = await api.getCatalogueTest(testId, signal);
+          if (signal.aborted) return;
           setSavedParameterIds(
             (data.parameters || []).map((param) => param.id || param._id),
           );
@@ -109,35 +111,32 @@ export default function TestEdit({
             sampleType: data.sampleType || "",
             parameters: Array.isArray(data.parameters) ? data.parameters : [],
           });
-          setLoading(false);
-        })
-        .catch((err) => {
-          setError(err.message || "Failed to load test details");
-          setLoading(false);
-        });
+        } catch (err) {
+          if (!signal.aborted) setError(err.message || "Failed to load test details");
+        } finally {
+          if (!signal.aborted) setLoading(false);
+        }
+      });
     }
   }, [testId, isNew, category]);
 
   useEffect(() => {
-    let cancelled = false;
-    const loadTests = async () => {
+    // The full list is only needed when copying a catalogue parameter.
+    if (!showAddParamModal || testListStatus === "ready") return;
+    return scheduleCatalogueRead(async (signal) => {
       try {
-        const response = await api.getCatalogueTests("All", { limit: 0 });
-        if (!cancelled) {
+        const response = await api.getCatalogueTests("All", { limit: 0 }, signal);
+        if (!signal.aborted) {
           setAvailableTests(
             Array.isArray(response) ? response : response.tests,
           );
           setTestListStatus("ready");
         }
       } catch {
-        if (!cancelled) setTestListStatus("error");
+        if (!signal.aborted) setTestListStatus("error");
       }
-    };
-    loadTests();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    });
+  }, [showAddParamModal, testListStatus]);
 
   const linkedCategories = [
     ...new Set(availableTests.map((test) => test.category || "General")),

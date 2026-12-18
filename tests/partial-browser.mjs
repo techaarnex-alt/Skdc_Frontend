@@ -15,6 +15,9 @@ const { outputFiles } = await build({
     import ResultForm from './src/components/results/ResultForm';
     import Billing from './src/components/billing/Billing';
     import BusinessReport from './src/components/business/BusinessReport';
+    import TestCatalogue from './src/components/catalogue/TestCatalogue';
+    import { api as catalogueApi, session } from './src/api.js';
+    import { api as fixtures } from './src/api';
     import './src/components/results/ResultEntry.css';
     import ReportDocument from './src/components/reports/ReportDocument';
     import { createReportPdf } from './src/utils/reportPdf';
@@ -32,6 +35,27 @@ const { outputFiles } = await build({
     };
     const check = (ok, label) => { if(!ok) throw Error(label); };
     async function run(){
+      history.replaceState(null,'','/test-catalogue');
+      // Exercise the real URL builder and response parser against the local fixture.
+      session.request=(url,options)=>fetch(url,options);
+      fixtures.getCatalogueCategories=catalogueApi.getCatalogueCategories;
+      fixtures.getCatalogueTests=catalogueApi.getCatalogueTests;
+      root.render(<React.StrictMode><TestCatalogue /></React.StrictMode>);
+      await wait(()=>find('[title="Next page"]'));
+      find('[title="Next page"]').click();
+      await wait(()=>find('.catalogue-pagination-info').textContent.includes('26'));
+      const search=find('.catalogue-search-input');
+      for(const value of ['c','cb','cbc']){
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,value);
+        search.dispatchEvent(new Event('input',{bubbles:true}));
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      await wait(()=>find('.catalogue-pagination-info').textContent.includes('42 tests'));
+      document.querySelectorAll('.category-nav-tab')[1].click();
+      await wait(()=>reads.at(-1).category==='Haematology');
+      await new Promise(resolve=>setTimeout(resolve,400));
+      check(search.value==='', 'category change clears search');
+      history.replaceState(null,'','/');
       for (const width of [1180, 820, 360]) {
         root.render(<div style={{width}}><BusinessReport /></div>);
         await wait(()=>find('.business-tabs') && find('.business-container').offsetWidth===width);
@@ -249,13 +273,14 @@ const { outputFiles } = await build({
     window.onerror = msg=>{window.result=String(msg)};
     run().catch(e=>{window.result=e.stack});
   ` },
-  external:["/fonts/*"], bundle:true, write:false, outdir:'browser-test', define:{'import.meta.env.BASE_URL':'"/"'},
+  external:["/fonts/*"], bundle:true, write:false, outdir:'browser-test', define:{'import.meta.env.BASE_URL':'"/"', 'import.meta.env.VITE_API_BASE_URL':'"/api/v1"'},
   plugins:[{name:'fixtures',setup(builder){
-    builder.onResolve({filter:/\/(AppContext|api)$/}, args=>({path:args.path,namespace:'mock'}));
+    builder.onResolve({filter:/\/(AppContext|api)$/}, args=>({path:args.path.split('/').pop(),namespace:'mock'}));
     builder.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`
       const state={currentUser:{role:'pathologist'},testGroups:[],syncSavedReport:()=>{},finalise:(...args)=>window.calls.push(args)};
       export const useApp=()=>state;
-      export const api={getBusinessReport:async()=>({invoices:[],overview:{},charts:{revenueTrend:[]},
+      export const api={
+        getBusinessReport:async()=>({invoices:[],overview:{},charts:{revenueTrend:[]},
         transactions:{rows:[]},paymentModes:[{method:'Cash',count:1,amount:12345678.90}]}),
         getReport:async()=>{window.reads=(window.reads||0)+1;return {...window.draft,status:"Final"}},applyApprovedFormulas:async()=>{window.writes=true;return {version:2}},reportFormulaPreviews:async()=>({r0:{pendingAssignment:true}})};
     `}));
@@ -266,7 +291,16 @@ files.set('css',Buffer.concat([files.get('css'),await readFile('src/styles.css')
 const logo = await readFile('public/skdc-report-letterhead.jpeg');
 files.set('ttf',await readFile('public/fonts/PlayfairDisplay-VariableFont_wght.ttf'));
 const signature = await readFile('public/signature.jpg.jpeg');
+const catalogueReads = [];
 const server = createServer((req,res)=>{
+  if (req.url.startsWith('/api/v1/test-catalogue/')) {
+    const path = req.url.slice('/api/v1/test-catalogue/'.length);
+    catalogueReads.push(path);
+    res.setHeader('Content-Type','application/json');
+    const total = path.includes('search=cbc') ? 42 : 50;
+    return res.end(JSON.stringify({data:path==='categories' ? {categories:[],totals:{}} :
+      {tests:[],pagination:{total,pages:2}}}));
+  }
   const ext=req.url.split('.').pop();
   res.setHeader('Content-Type',({ttf:'font/ttf',png:'image/png',js:'application/javascript',css:'text/css',jpg:'image/jpeg',jpeg:'image/jpeg'})[ext]||'text/html');
   if (req.url === '/signature.jpg.jpeg') return res.end(signature);
@@ -313,6 +347,13 @@ try {
     result=(await call('Runtime.evaluate',{expression:'window.result'})).result.value;
   }
   assert.equal(result,'passed');
+  assert.deepEqual(catalogueReads.slice(0,2).sort(),['categories','categories/All/tests?page=1&limit=25']);
+  assert.deepEqual(catalogueReads.slice(2),[
+    'categories/All/tests?page=2&limit=25',
+    'categories/All/tests?page=1&limit=25&search=cbc',
+    'categories/Haematology/tests?page=1&limit=25',
+  ]);
+  console.log('Catalogue HTTP requests verified',catalogueReads);
   const print=await call('Page.printToPDF',{preferCSSPageSize:true,printBackground:true});
   const pdf=Buffer.from(print.data,'base64').toString('latin1');
   assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length,1);

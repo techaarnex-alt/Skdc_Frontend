@@ -1,9 +1,9 @@
 import FormulaManagement from './FormulaManagement';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useReducer } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
-import { useDebouncedValue } from '../../hooks/useSearchScheduling';
-import CategoryNav, { REQUIRED_CATEGORIES } from './CategoryNav';
+import { scheduleCatalogueRead } from './scheduleCatalogueRead';
+import CategoryNav from './CategoryNav';
 import CatalogueTable from './CatalogueTable';
 import TestView from './TestView';
 import TestEdit from './TestEdit';
@@ -53,19 +53,30 @@ export default function TestCatalogue() {
 
   // Categories & Dynamic Counts
   const [categoriesData, setCategoriesData] = useState({ categories: [], totals: {} });
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoryRevision, refreshCategories] = useReducer(n => n + 1, 0);
 
   // Tests list state
   const [tests, setTests] = useState([]);
   const [testsLoading, setTestsLoading] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, pages: 1 });
   const [searchQuery, setSearchQuery] = useState('');
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 350);
+  const [search, setSearch] = useState('');
   const [testTypeFilter, setTestTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
-  const testsRequestRef = useRef(0);
+  const [listRevision, refreshTests] = useReducer(n => n + 1, 0);
+
+  // Commit a new query and its page reset together, after typing stops.
+  const query = searchQuery.trim();
+  useEffect(() => {
+    if (!query || query === search) return;
+    const timer = setTimeout(() => {
+      setSearch(query);
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query, search]);
 
   // Modals
   const [showCategoryReorderModal, setShowCategoryReorderModal] = useState(false);
@@ -85,69 +96,48 @@ export default function TestCatalogue() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Fetch categories & dynamic counts
-  const fetchCategories = useCallback(async () => {
+  useEffect(() => scheduleCatalogueRead(async signal => {
     try {
-      setCategoriesLoading(true);
-      const data = await api.getCatalogueCategories();
-      setCategoriesData(data || { categories: [], totals: {} });
-      setCategoriesLoading(false);
-    } catch {
-      setCategoriesLoading(false);
+      const data = await api.getCatalogueCategories(signal);
+      if (!signal.aborted) setCategoriesData(data || { categories: [], totals: {} });
+    } catch (error) {
+      if (!signal.aborted) setNotice(error.message || 'Could not load categories.');
     }
-  }, []);
+  }), [categoryRevision]);
 
   useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories]);
-
-  // Fetch tests for current category and filters
-  const fetchTests = useCallback(async () => {
     if (route.mode !== 'list') return;
-
-    const requestId = ++testsRequestRef.current;
-
-    try {
+    return scheduleCatalogueRead(async signal => {
       setTestsLoading(true);
-      const params = {
-        page: currentPage,
-        limit: pageSize,
-      };
-      if (debouncedSearchQuery.trim()) params.search = debouncedSearchQuery.trim();
+      const params = { page: currentPage, limit: pageSize };
+      if (search) params.search = search;
       if (testTypeFilter !== 'all') params.testType = testTypeFilter;
       if (statusFilter !== 'all') params.status = statusFilter;
 
-      const res = await api.getCatalogueTests(route.category, params);
-      // A slower, previous request must never replace a newer search result.
-      if (requestId !== testsRequestRef.current) return;
-
-      setTests(Array.isArray(res) ? res : (res?.tests || []));
-      if (res?.pagination) {
-        setPagination(res.pagination);
-      } else {
-        setPagination({
-          page: currentPage,
-          limit: pageSize,
-          total: Array.isArray(res) ? res.length : 0,
-          pages: 1,
+      try {
+        const res = await api.getCatalogueTests(route.category, params, signal);
+        if (signal.aborted) return;
+        const rows = Array.isArray(res) ? res : (res?.tests || []);
+        setTests(rows);
+        setPagination(res?.pagination || {
+          page: currentPage, limit: pageSize, total: rows.length, pages: 1,
         });
+      } catch (error) {
+        if (signal.aborted) return;
+        setTests([]);
+        setPagination({ page: currentPage, limit: pageSize, total: 0, pages: 1 });
+        setNotice(error.message || 'Could not load catalogue tests.');
+      } finally {
+        if (!signal.aborted) setTestsLoading(false);
       }
-    } catch {
-      // Ignore failures from requests that have since been superseded.
-      if (requestId !== testsRequestRef.current) return;
-    } finally {
-      if (requestId === testsRequestRef.current) setTestsLoading(false);
-    }
-  }, [route.mode, route.category, currentPage, pageSize, debouncedSearchQuery, testTypeFilter, statusFilter]);
-
-  useEffect(() => {
-    fetchTests();
-  }, [fetchTests]);
+    });
+  }, [route.mode, route.category, currentPage, pageSize, search, testTypeFilter, statusFilter, listRevision]);
 
   // Reset pagination when category, search or filters change
   const handleCategorySelect = (cat) => {
     setCurrentPage(1);
     setSearchQuery('');
+    setSearch('');
     setTestTypeFilter('all');
     setStatusFilter('all');
     navigateTo(`/test-catalogue/${encodeURIComponent(cat)}`);
@@ -155,7 +145,10 @@ export default function TestCatalogue() {
 
   const handleSearchChange = (q) => {
     setSearchQuery(q);
-    setCurrentPage(1);
+    if (!q.trim()) {
+      setSearch('');
+      setCurrentPage(1);
+    }
   };
 
   const handlePageSizeChange = (size) => {
@@ -166,7 +159,7 @@ export default function TestCatalogue() {
   // Save category reordering (Level 1 Reordering)
   const handleSaveCategoryOrder = async (orderedCategoryNames) => {
     await api.reorderCatalogueCategories(orderedCategoryNames);
-    await fetchCategories();
+    refreshCategories();
     setNotice('Category order updated successfully.');
     setTimeout(() => setNotice(''), 3000);
   };
@@ -182,8 +175,8 @@ export default function TestCatalogue() {
       await api.deleteCatalogueTest(test.id || test._id);
       setNotice(`"${testName}" has been removed from catalogue.`);
       setTimeout(() => setNotice(''), 3000);
-      fetchCategories();
-      fetchTests();
+      refreshCategories();
+      refreshTests();
     } catch (err) {
       alert(err.message || 'Failed to remove test');
     }
@@ -267,9 +260,9 @@ export default function TestCatalogue() {
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
             testTypeFilter={testTypeFilter}
-            onTestTypeFilterChange={setTestTypeFilter}
+            onTestTypeFilterChange={value => { setTestTypeFilter(value); setCurrentPage(1); }}
             statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
+            onStatusFilterChange={value => { setStatusFilter(value); setCurrentPage(1); }}
             pageSize={pageSize}
             onPageSizeChange={handlePageSizeChange}
             currentPage={currentPage}
@@ -320,7 +313,7 @@ export default function TestCatalogue() {
               }
             }}
             onSaveSuccess={(savedTest, action) => {
-              fetchCategories();
+              refreshCategories();
               setNotice(`Test "${savedTest.name}" has been ${action} successfully.`);
               setTimeout(() => setNotice(''), 3000);
               navigateTo(
