@@ -431,3 +431,7 @@
   color: #64748b;
   background: #f8fafc;
 }
+.investigations-dropdown-menu .dropdown-test-item.is-keyboard-highlighted {
+  background: #ccfbf1;
+  box-shadow: inset 3px 0 #0f766e;
+}

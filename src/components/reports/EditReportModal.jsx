@@ -98,6 +98,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     <section role="dialog" aria-modal="true" aria-label="Edit report" className="modal-container result-entry-container"
       style={{ width: '96vw', maxWidth: '1400px', maxHeight: '94vh', overflow: 'auto' }}>
       <ResultForm report={reopened} patient={patient || report.patientSnapshot} onFinalise={finalise}
+        showCalculationSetup={false}
         headerAction={
           <div className="report-editor-toolbar">
             <button type="button" aria-label="Close editor" title="Close editor" onClick={onClose}>

@@ -67,11 +67,14 @@ function MeasurementControl({ field, value, onChange }) {
 }
 
 const mmToPx = 96 / 25.4;
+const sameLayout = (first, second) =>
+  Object.keys(defaultReportLayout).every(key => first[key] === second[key]);
 
 export default function ReportLayoutSettings() {
   const { currentUser, data, labProfile } = useApp();
   const labId = currentUser?.laboratory?._id || currentUser?.laboratory?.id || currentUser?.laboratoryId;
   const [draft, setDraft] = useState(defaultReportLayout);
+  const [savedLayout, setSavedLayout] = useState(defaultReportLayout);
   const draftRef = useRef(defaultReportLayout);
   const [reportId, setReportId] = useState('');
   const [letterhead, setLetterhead] = useState(true);
@@ -89,6 +92,7 @@ export default function ReportLayoutSettings() {
   const documentArea = useRef(null);
   const drag = useRef(null);
   const layout = useMemo(() => normalizeReportLayout(draft), [draft]);
+  const hasChanges = !sameLayout(draft, savedLayout);
   const shown = !compare && layout ? layout : defaultReportLayout;
   const reports = data?.reports || [];
   const chosen = reports.find(report => String(report.id) === reportId);
@@ -109,7 +113,7 @@ export default function ReportLayoutSettings() {
     setReadState({ loading: true, error: '' });
     api.getReportLayout(controller.signal).then(({ layout: saved }) => {
       if (controller.signal.aborted) return;
-      commitDraft(normalizeReportLayout(saved) || defaultReportLayout);
+      setSavedLayout(commitDraft(saved));
       setReadState({ loading: false, error: '' });
     }).catch(error => {
       if (!controller.signal.aborted) setReadState({ loading: false, error: error.message || 'Could not load the laboratory layout.' });
@@ -154,10 +158,13 @@ export default function ReportLayoutSettings() {
       document.activeElement.blur();
     }
     const payload = normalizeReportLayout(draftRef.current) || defaultReportLayout;
+    if (saving || readState.loading || readState.error || sameLayout(payload, savedLayout)) return;
     setSaving(true);
     try {
       const response = await api.updateReportLayout(payload);
-      commitDraft(normalizeReportLayout(response?.layout) || payload);
+      const saved = normalizeReportLayout(response?.layout) || payload;
+      setSavedLayout(saved);
+      if (sameLayout(draftRef.current, payload)) commitDraft(saved);
       await layoutAlert.fire({ title: 'Layout saved', text: 'This layout applies to all users in this laboratory when they open Report Preview.', icon: 'success' });
     } catch (error) {
       await layoutAlert.fire({ title: 'Could not save layout', text: error.message || 'Please try again.', icon: 'error' });
@@ -191,7 +198,7 @@ export default function ReportLayoutSettings() {
       <header className="page-head"><div><h1>Report Layout Settings</h1><p>Configure the printed layout for all users in this laboratory.</p></div>
         <div className="layout-actions">
           <button type="button" className="secondary" disabled={saving || readState.loading} onClick={reset}>Reset to default</button>
-          <button type="button" disabled={saving || readState.loading || Boolean(readState.error)} onClick={save}>{saving ? 'Saving…' : 'Save layout'}</button>
+          <button type="button" disabled={!hasChanges || saving || readState.loading || Boolean(readState.error)} onClick={save}>{saving ? 'Saving…' : 'Save layout'}</button>
         </div>
       </header>
       {readState.loading && <p role="status">Loading saved layout…</p>}

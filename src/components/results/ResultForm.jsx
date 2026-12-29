@@ -53,6 +53,7 @@ export default function ResultForm({
   patient,
   onFinalise,
   headerAction,
+  showCalculationSetup = true,
 }) {
   const { testGroups, reorderReportTests, syncSavedReport, currentUser } =
     useApp();
@@ -584,7 +585,7 @@ export default function ResultForm({
 
   return (
     <div className="result-entry-report-layout">
-      {canFinalize && draftVersion && (
+      {showCalculationSetup && canFinalize && draftVersion && (
         <details className="result-calculation-setup">
           <summary className="result-calculation-setup-toggle">
             Set up automatic calculations for this report
