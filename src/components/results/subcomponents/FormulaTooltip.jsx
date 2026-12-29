@@ -11,7 +11,7 @@ export default function FormulaTooltip({ snapshot, calculation, canEdit, group, 
       event.currentTarget.querySelector('summary')?.focus();
     }
   }}>
-    <summary className="cursor-pointer list-none px-1 font-bold text-orange-700" aria-label="Formula details">[f]
+    <summary tabIndex={-1} className="cursor-pointer list-none px-1 font-bold text-orange-700" aria-label="Formula details">[f]
       <span role="tooltip" className="pointer-events-none absolute z-20 hidden w-60 rounded bg-slate-900 p-2 text-xs text-white group-hover:block group-focus-within:block group-open:!hidden">
         {title}{pending && <span className="block">Pending approved assignment</span>}
         {calculation?.message && <span className="block">{calculation.message}</span>}
@@ -26,17 +26,17 @@ export default function FormulaTooltip({ snapshot, calculation, canEdit, group, 
       })}</ul>
       <p>{pending ? 'Pending approved assignment' : calculation?.status || 'PENDING_INPUTS'} {calculation?.value} {calculation?.unit}</p>
       {pending && snapshot.assignmentMessage && <p>{snapshot.assignmentMessage}</p>}
-      {pending && canEdit && snapshot.testId && snapshot.parameterId && <a className="block" href={
+      {pending && canEdit && snapshot.testId && snapshot.parameterId && <a tabIndex={-1} className="block" href={
         '/test-catalogue/' + encodeURIComponent(snapshot.category) + '/' + encodeURIComponent(snapshot.testId) +
         '/edit?parameter=' + encodeURIComponent(snapshot.parameterId) + '#parameter-result-config'
       }>Open parameter configuration</a>}
       {calculation?.message && <p>{calculation.message}</p>}
-      {!formula && canEdit && row?.bookableTestId && <a className="underline" href={
+      {!formula && canEdit && row?.bookableTestId && <a tabIndex={-1} className="underline" href={
         '/test-catalogue/' + encodeURIComponent(row.category || 'All') + '/' + encodeURIComponent(row.bookableTestId) +
         '/edit?parameter=' + encodeURIComponent(row.parameterDefId || 'primary') + '#parameter-result-config'
       }>Review parameter mapping</a>}
-      {formula && <a href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId)}>View formula</a>}
-      {formula && canEdit && !pending && <a className="ml-2" href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId) + '&action=edit'}>Edit formula</a>}
+      {formula && <a tabIndex={-1} href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId)}>View formula</a>}
+      {formula && canEdit && !pending && <a tabIndex={-1} className="ml-2" href={'/test-catalogue?formula=' + encodeURIComponent(snapshot.formulaId) + '&action=edit'}>Edit formula</a>}
     </div>
   </details>;
 }

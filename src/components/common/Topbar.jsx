@@ -24,6 +24,7 @@ export default function Topbar() {
     business: "Business Intelligence & Revenue",
     profile: "Laboratory Profile",
     setting: "System Settings",
+    reportlayout: "Report Layout Settings",
   };
 
   const title = viewTitles[view] || "Shree Krishna Diagnostic Center";

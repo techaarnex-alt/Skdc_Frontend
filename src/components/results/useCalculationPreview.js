@@ -29,7 +29,7 @@ export function useCalculationPreview(report, values, version) {
       }
       if (input.widal) return { reportItemId, widal: input.widal };
       return input.optionIds ? { reportItemId, optionIds: input.optionIds }
-        : { reportItemId, value: String(input.value ?? row.value ?? '') };
+        : { reportItemId, value: String(input.value ?? row.value ?? ''), contentFormat: input.contentFormat || row.contentFormat };
     });
     return { id: report.backendId || report.id, version, correctFinal: report.correctFinal, items, ids: new Set([...remote].map(r => r.reportItemId)) };
   }, [report, values, version]);

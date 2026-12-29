@@ -15,6 +15,7 @@ export default function PatientRecord() {
     setNewReportPatientId,
     openReport,
     setSelectedId,
+    workspaceLoading,
   } = useApp();
 
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -122,6 +123,8 @@ export default function PatientRecord() {
             (report) => report.patientId === recordPatient.id
           )}
           patients={data.patients}
+          loading={workspaceLoading}
+          loadingMessage="Loading report history…"
           onOpen={openReport}
           onEdit={(report) => setEditingReport(report)}
           onResults={(report) => {

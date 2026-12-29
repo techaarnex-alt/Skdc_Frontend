@@ -1,3 +1,4 @@
+import InterpretationContent from "../common/InterpretationContent";
 import ParameterConfigPanel from "./ParameterConfigPanel";
 import React, { useEffect, useState } from "react";
 import { scheduleCatalogueRead } from "./scheduleCatalogueRead";
@@ -283,6 +284,7 @@ export default function TestView({
       </div>
 
       {/* Linked Parameters Section */}
+      {(test.interpretations || []).map(p => <section key={p.id || p._id || p.name} className="catalogue-parameters-panel"><h3>{p.name}</h3><InterpretationContent value={p.defaultResult} contentFormat={p.contentFormat} /></section>)}
       <div className="catalogue-parameters-panel">
         <div className="panel-header-with-count">
           <h2 className="section-title">

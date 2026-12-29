@@ -21,7 +21,7 @@ export default function FormulaStatus({ test, formulaPreview, calculation, onRev
   return <div className="mt-1 text-xs">
     <p>{missingSpecimen ? 'Verified specimen details are required to calculate this result.' : calculation.message}</p>
     {needsSpecimenReview && (
-      <button type="button" className="underline" onClick={onReviewSpecimen}>Review specimen details</button>
+      <button type="button" tabIndex={-1} className="underline" onClick={onReviewSpecimen}>Review specimen details</button>
     )}
   </div>;
 }

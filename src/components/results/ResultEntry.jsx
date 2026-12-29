@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LuArrowLeft } from 'react-icons/lu';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import ReportList from '../reports/ReportList';
@@ -8,7 +9,7 @@ import { normalizeReportItems } from '../../utils/reportRows';
 import './ResultEntry.css';
 
 export default function ResultEntry() {
-  const { data, finalise } = useApp();
+  const { data, finalise, workspaceLoading } = useApp();
   const [search, setSearch] = useState('');
   const [selectedReportId, setSelectedReportId] = useState(null);
   const [loaded, setLoaded] = useState(null);
@@ -66,12 +67,16 @@ export default function ResultEntry() {
             setLoaded(null);
             setLoadError('');
           }}>
-            Back to pending results
+            <LuArrowLeft aria-hidden="true" />
+            Pending Results
           </button>
           {backendId && !fresh ? (loadError ? <div role="alert">
             <p>{loadError}</p>
             <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry report load</button>
-          </div> : <p role="status">Loading report results…</p>) : fresh && !['Draft', 'Pending'].includes(fresh.status)
+          </div> : <div className="panel result-entry-loading" role="status" aria-live="polite">
+            <span className="result-entry-spinner" aria-hidden="true" />
+            <span>Loading report results…</span>
+          </div>) : fresh && !['Draft', 'Pending'].includes(fresh.status)
             ? <p role="status">This report is no longer available for result entry.</p> : <ResultForm
             key={selected.report.id}
             report={editableReport}
@@ -82,7 +87,7 @@ export default function ResultEntry() {
       ) : (
         <section className="panel result-queue">
           <div className="result-queue-header">
-            <h2>Pending results ({pendingReports.length})</h2>
+            <h2>Pending results ({workspaceLoading ? '…' : pendingReports.length})</h2>
             <label>
               Search pending results
               <input
@@ -96,6 +101,8 @@ export default function ResultEntry() {
           <ReportList
             reports={visibleReports.map(({ report }) => report)}
             patients={data.patients}
+            loading={workspaceLoading}
+            loadingMessage="Loading pending results…"
             onResults={(report) => setSelectedReportId(report.id)}
             emptyMessage={pendingReports.length ? 'No pending reports match your search.' : 'No reports waiting for results.'}
           />

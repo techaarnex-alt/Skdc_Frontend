@@ -3,6 +3,7 @@ const key = 'skdc-auth-session';
 const deadlineKey = 'skdc-auth-deadline';
 const pendingLogout = 'skdc-pending-logout';
 const events = ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'];
+const activityInterval = 15_000;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const invalid = () => Object.assign(new Error('Session expired'), { status: 401 });
 
@@ -28,6 +29,8 @@ export function createAuthSession(base, parse) {
     if (!id || id !== sid) return;
     clearTimeout(expiryTimer);
     clearTimeout(activityTimer);
+    activityTimer = undefined;
+    lastSent = 0;
     token = sid = null;
     if (localStorage.getItem(key) === id) {
       localStorage.removeItem(deadlineKey);
@@ -119,6 +122,7 @@ export function createAuthSession(base, parse) {
 
   async function activity() {
     const id = sid;
+    if (!current(id) || !token || document.hidden) return;
     lastSent = Date.now();
     try {
       const data = await parse(await request(base + '/auth/activity', { method: 'POST' }));
@@ -128,9 +132,17 @@ export function createAuthSession(base, parse) {
 
   function onInput(event) {
     if (!event.isTrusted || !current(sid) || !token || document.hidden) return;
-    clearTimeout(activityTimer);
-    if (Date.now() - lastSent >= 15000) activity();
-    else activityTimer = setTimeout(activity, 750);
+    const remaining = activityInterval - (Date.now() - lastSent);
+    if (remaining <= 0) {
+      clearTimeout(activityTimer);
+      activityTimer = undefined;
+      activity();
+    } else if (!activityTimer) {
+      activityTimer = setTimeout(() => {
+        activityTimer = undefined;
+        activity();
+      }, remaining);
+    }
   }
 
   // Close the local workspace immediately. If offline, retry cookie revocation

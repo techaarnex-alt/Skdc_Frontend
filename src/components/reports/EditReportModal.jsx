@@ -39,6 +39,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         collectedOn: report.collectedOn || '',
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
+          ...t,
           widal: t.widal,
           bookedServiceId: t.bookedServiceId,
           parentPanelName: t.parentPanelName,

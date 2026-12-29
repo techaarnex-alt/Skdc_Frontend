@@ -39,13 +39,34 @@ body {
   background: #f4f7fb;
 }
 
-.session-restoring-spinner {
+.session-restoring-spinner,
+.workspace-spinner {
   width: 28px;
   height: 28px;
   border: 3px solid #ccfbf1;
   border-top-color: #0d9488;
   border-radius: 50%;
   animation: session-restoring-spin .7s linear infinite;
+}
+
+.workspace-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  color: #134e4a;
+  font-weight: 600;
+}
+
+.workspace-loading-table {
+  min-height: 160px;
+}
+
+.workspace-spinner {
+  width: 32px;
+  height: 32px;
 }
 
 @keyframes session-restoring-spin {

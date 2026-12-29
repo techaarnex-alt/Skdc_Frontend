@@ -1,9 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
+import { api } from '../../api';
 import './Billing.css';
 
 const BILLS_PER_PAGE = 10;
+const SEARCH_DEBOUNCE_MS = 350;
+const HISTORY_THROTTLE_MS = 500;
+const invoiceDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+const invoiceTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short', hour12: true });
+
+function invoiceBill(invoice) {
+  const report = invoice.reportId;
+  const patient = invoice.patientId;
+  const snapshot = report?.patientSnapshot;
+  return {
+    id: report?._id || invoice._id,
+    backendId: report?._id,
+    patientId: patient?._id,
+    patientSnapshot: patient || snapshot
+      ? { ...snapshot, ...patient, id: patient?.patientNumber || snapshot?.patientNumber }
+      : undefined,
+    number: report?.reportNumber || '—',
+    invoice,
+    fee: Number(invoice.total || 0),
+    discount: Number(invoice.discount || 0),
+    paid: Math.max(0, Number(invoice.paid || 0) - Number(invoice.refunded || 0)),
+    balance: Number(invoice.balance || 0),
+    paymentMethod: report?.paymentMethod,
+  };
+}
 
 export default function Billing({
   reports: propReports,
@@ -12,20 +38,84 @@ export default function Billing({
   onInvoice: propOnInvoice,
 }) {
   const app = useApp();
-  const reports = propReports || app.data.reports;
   const patients = propPatients || app.data.patients;
   const onCollect = propOnCollect || app.collectPayment;
   const onInvoice = propOnInvoice || app.openInvoice;
+  const [pendingInvoices, setPendingInvoices] = useState([]);
+  const [history, setHistory] = useState({ rows: [], total: 0, loading: true, error: '' });
+  const [pendingLoading, setPendingLoading] = useState(!propReports);
+  const [pendingError, setPendingError] = useState('');
+  const [collectError, setCollectError] = useState('');
+  const [collecting, setCollecting] = useState(false);
+  const paymentRequest = useRef(null);
+  const lastHistoryRequest = useRef(-Infinity);
+  const lastHistoryQuery = useRef('');
+  const [completedInvoice, setCompletedInvoice] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [registerStatus, setRegisterStatus] = useState('');
+  const [registerType, setRegisterType] = useState('');
+  const [pageSize, setPageSize] = useState(BILLS_PER_PAGE);
+  const reports = propReports || pendingInvoices;
+  const isLoading = !propReports && pendingLoading;
 
   const [selectedReportId, setSelectedReportId] = useState('');
   const [patientFilter, setPatientFilter] = useState('');
   const [registerSearch, setRegisterSearch] = useState('');
   const [registerPage, setRegisterPage] = useState(1);
   const [justCollectedId, setJustCollectedId] = useState(null);
+  const registerQuery = registerSearch.trim().toLowerCase();
+
+  useEffect(() => {
+    if (propReports) return;
+    const controller = new AbortController();
+    setPendingError('');
+    async function loadPending() {
+      const invoices = [];
+      let page = 1, pages = 1;
+      do {
+        const result = await api.getInvoices({ dueOnly: true, limit: 100, page }, controller.signal);
+        if (controller.signal.aborted) return;
+        invoices.push(...result.map(invoiceBill).filter(bill => bill.backendId));
+        pages = result.pagination?.pages || 1;
+      } while (++page <= pages);
+      setPendingInvoices(invoices);
+    }
+    loadPending().catch(error => {
+      if (!controller.signal.aborted) setPendingError(error.message || 'Could not load pending dues.');
+    }).finally(() => { if (!controller.signal.aborted) setPendingLoading(false); });
+    return () => controller.abort();
+  }, [propReports, refresh]);
+
+  useEffect(() => {
+    if (propReports) return;
+    const controller = new AbortController();
+    const searchChanged = lastHistoryQuery.current !== registerQuery;
+    const delay = Math.max(
+      searchChanged ? SEARCH_DEBOUNCE_MS : 0,
+      HISTORY_THROTTLE_MS - (performance.now() - lastHistoryRequest.current),
+    );
+    setHistory(previous => ({ ...previous, loading: true, error: '' }));
+    const timer = setTimeout(() => {
+      lastHistoryRequest.current = performance.now();
+      lastHistoryQuery.current = registerQuery;
+      api.getInvoices({
+        page: registerPage, limit: pageSize, ...(registerQuery && { search: registerQuery }),
+        ...(registerStatus && { status: registerStatus }), ...(registerType && { invoiceTestType: registerType }),
+      }, controller.signal).then(result => {
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(1, result.pagination?.pages || 1);
+        if (registerPage > lastPage) { setRegisterPage(lastPage); return; }
+        setHistory({ rows: result.map(invoiceBill), total: result.pagination?.total ?? result.length, loading: false, error: '' });
+      }).catch(error => {
+        if (!controller.signal.aborted) setHistory({ rows: [], total: 0, loading: false, error: error.message || 'Could not load invoices.' });
+      });
+    }, delay);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [propReports, registerPage, pageSize, registerQuery, registerStatus, registerType, refresh]);
 
   const filterMatch = (report) => {
     if (!patientFilter.trim()) return true;
-    const p = patients.find((pat) => pat.id === report.patientId);
+    const p = patients.find((pat) => pat.id === report.patientId) || report.patientSnapshot;
     const name = p ? patientName(p) : '';
     const q = patientFilter.toLowerCase();
     return (
@@ -44,18 +134,20 @@ export default function Billing({
   });
 
   const filteredPending = pendingReports.filter(filterMatch);
-  const completed = justCollectedId && reports.find(report =>
-    report.id === justCollectedId && !pendingReports.includes(report));
+  const completed = completedInvoice || (justCollectedId && reports.find(report =>
+    report.id === justCollectedId && !pendingReports.includes(report)));
   const activeReport = filteredPending.find(report => report.id === selectedReportId) ||
     (completed ? null : filteredPending[0]);
 
   const selectBill = (id) => {
     setJustCollectedId(null);
+    setCompletedInvoice(null);
+    setCollectError('');
     setSelectedReportId(id);
   };
 
   const activePatient = activeReport
-    ? patients.find((p) => p.id === activeReport.patientId)
+    ? patients.find((p) => p.id === activeReport.patientId) || activeReport.patientSnapshot
     : null;
 
   const reportFee = Number(activeReport?.fee || 0);
@@ -139,11 +231,39 @@ export default function Billing({
     setCollectingNow(net.toFixed(2));
   };
 
-  const handleSavePayment = (event) => {
+  const handleSavePayment = async (event) => {
     event?.preventDefault?.();
-    if (!activeReport) return;
+    if (!activeReport || collecting) return;
     if (numCollecting <= 0) {
       alert('Please enter an amount to collect.');
+      return;
+    }
+    if (activeReport.invoice && !propOnCollect) {
+      if (paymentRequest.current?.inFlight) return;
+      const signature = JSON.stringify([activeReport.invoice._id, numCollecting, paymentMode, numDiscount]);
+      const requestId = paymentRequest.current?.signature === signature ? paymentRequest.current.id
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+      paymentRequest.current = { signature, id: requestId, inFlight: true };
+      setCollecting(true);
+      setCollectError('');
+      try {
+        const { invoice } = await api.recordPayment(activeReport.invoice._id, {
+          amount: numCollecting, method: paymentMode, discount: numDiscount, clientRequestId: requestId,
+        });
+        const updated = { ...activeReport, paid: Math.max(0, invoice.paid - (invoice.refunded || 0)),
+          balance: invoice.balance, discount: numDiscount, paymentMethod: paymentMode };
+        setPendingInvoices(previous => invoice.balance > 0
+          ? previous.map(bill => bill.id === updated.id ? updated : bill)
+          : previous.filter(bill => bill.id !== updated.id));
+        if (invoice.balance === 0) setCompletedInvoice(updated);
+        paymentRequest.current = null;
+        setRefresh(value => value + 1);
+      } catch (error) {
+        setCollectError(error.message || 'Could not record payment.');
+      } finally {
+        if (paymentRequest.current) paymentRequest.current.inFlight = false;
+        setCollecting(false);
+      }
       return;
     }
     setJustCollectedId(activeReport.id);
@@ -157,16 +277,16 @@ export default function Billing({
   };
 
   const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
-  const registerQuery = registerSearch.trim().toLowerCase();
   const matchingBills = reports.filter((report) => {
     const patient = patientsById.get(report.patientId) || report.patientSnapshot;
     return [report.number, patientName(patient), patient?.patientNumber || report.patientId, patient?.mobile]
       .some((field) => String(field ?? '').toLowerCase().includes(registerQuery));
   });
-  const registerPageCount = Math.max(1, Math.ceil(matchingBills.length / BILLS_PER_PAGE));
+  const billCount = propReports ? matchingBills.length : history.total;
+  const registerPageCount = Math.max(1, Math.ceil(billCount / pageSize));
   const currentRegisterPage = Math.min(registerPage, registerPageCount);
-  const registerStart = (currentRegisterPage - 1) * BILLS_PER_PAGE;
-  const visibleBills = matchingBills.slice(registerStart, registerStart + BILLS_PER_PAGE);
+  const registerStart = (currentRegisterPage - 1) * pageSize;
+  const visibleBills = propReports ? matchingBills.slice(registerStart, registerStart + pageSize) : history.rows;
 
   return (
     <div className="billing-section-container">
@@ -176,7 +296,17 @@ export default function Billing({
         </div>
       </header>
 
-      <form className="billing-receipt-card" onSubmit={handleSavePayment}>
+      {isLoading ? (
+        <div className="workspace-loading" role="status" aria-live="polite">
+          <span className="workspace-spinner" aria-hidden="true" />
+          <span>Loading billing records…</span>
+        </div>
+      ) : (
+        <>
+          {(pendingError || collectError) && <p role="alert">{pendingError || collectError}{' '}
+            {pendingError && <button type="button" onClick={() => setRefresh(value => value + 1)}>Retry pending dues</button>}
+          </p>}
+          <form className="billing-receipt-card" onSubmit={handleSavePayment}>
         <div className="billing-receipt-patient-row">
           <div className="billing-receipt-patient-header">
             <label className="billing-receipt-patient-label">
@@ -298,7 +428,7 @@ export default function Billing({
               value={total}
               onChange={(e) => handleTotalChange(e.target.value)}
               placeholder="0.00"
-              disabled={prevPaid > 0}
+              disabled={prevPaid > 0 || Boolean(activeReport?.invoice)}
               title={
                 prevPaid > 0
                   ? 'Total billed is locked because a payment was already recorded'
@@ -428,7 +558,7 @@ export default function Billing({
             <button
               type="submit"
               className="billing-btn-save"
-              disabled={numCollecting <= 0}
+              disabled={numCollecting <= 0 || collecting}
               title="Record payment"
             >
               {prevPaid > 0
@@ -467,15 +597,17 @@ export default function Billing({
 
       <section className="panel billing-table-panel">
         <header className="billing-table-header">
-
-          <span className="directory-count">{matchingBills.length} bills</span>
+          <div><h2>Payment &amp; Invoice History</h2><p>View and print paid invoices.</p></div>
+          <span className="directory-count">{billCount} bills</span>
         </header>
 
+        <div className="billing-history-filters">
         <label className="billing-register-search">
           <span>Search bills</span>
           <input
             type="search"
-            placeholder="Patient name, ID, mobile or report number"
+            maxLength={120}
+            placeholder="Patient name, ID, mobile, invoice or report no."
             value={registerSearch}
             onChange={(event) => {
               setRegisterSearch(event.target.value);
@@ -483,11 +615,25 @@ export default function Billing({
             }}
           />
         </label>
+        <div className="billing-history-selects">
+          <select aria-label="Investigation type" value={registerType} onChange={event => { setRegisterType(event.target.value); setRegisterPage(1); }} disabled={Boolean(propReports)}>
+            <option value="">All Types</option><option value="single">Single Tests</option><option value="panel">Panels</option>
+          </select>
+          <select aria-label="Invoice status" value={registerStatus} onChange={event => { setRegisterStatus(event.target.value); setRegisterPage(1); }} disabled={Boolean(propReports)}>
+            <option value="">All Statuses</option><option>Pending</option><option>Partial</option><option>Paid</option><option>Refunded</option>
+          </select>
+          <select aria-label="Bills per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setRegisterPage(1); }}>
+            {[10,20,50].map(size => <option key={size} value={size}>{size} / page</option>)}
+          </select>
+        </div>
+        </div>
 
-        <div className="table-scroll">
+        <div className="table-scroll billing-history-scroll" tabIndex={0} role="region" aria-label="Invoice history table">
           <table className="app-table billing-table">
             <thead>
               <tr>
+                <th>Invoice no.</th>
+                <th>Invoice date &amp; time (IST)</th>
                 <th>Report no.</th>
                 <th>Patient</th>
                 <th>Total billed</th>
@@ -499,26 +645,37 @@ export default function Billing({
               </tr>
             </thead>
             <tbody>
-              {visibleBills.length ? (
+              {!propReports && (history.loading || history.error) ? (
+                <tr><td colSpan="10" className="empty">
+                  {history.loading ? <span role="status">Loading invoices…</span> :
+                    <span role="alert">{history.error} <button type="button" onClick={() => setRefresh(value => value + 1)}>Retry invoices</button></span>}
+                </td></tr>
+              ) : visibleBills.length ? (
                 visibleBills.map((report) => {
                   const feeNum = Number(report.fee || 0);
                   const discNum = Number(report.discount || 0);
                   const paidNum = Number(report.paid || 0);
-                  const reportDue = Math.max(0, feeNum - discNum - paidNum);
+                  const reportDue = report.balance ?? Math.max(0, feeNum - discNum - paidNum);
                   const patient = patientsById.get(report.patientId) || report.patientSnapshot;
                   const isSelected = report.id === activeReport?.id;
+                  const issuedAt = new Date(report.invoice?.issuedAt || report.invoice?.createdAt || NaN);
+                  const validDate = Number.isFinite(issuedAt.getTime());
+                  const refunded = report.invoice?.status === 'Refunded';
+                  const canCollect = reportDue > 0 && Boolean(report.backendId || propReports);
                   return (
                     <tr
                       key={report.id}
                       className={isSelected ? 'billing-row-selected' : ''}
                       onClick={() => {
-                        if (reportDue <= 0) return;
+                        if (!canCollect) return;
                         setPatientFilter('');
                         selectBill(report.id);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        document.querySelector('.billing-receipt-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                       }}
-                      style={{ cursor: reportDue > 0 ? 'pointer' : 'default' }}
+                      style={{ cursor: canCollect ? 'pointer' : 'default' }}
                     >
+                      <td><b>{report.invoice?.invoiceNumber || '—'}</b></td>
+                      <td>{validDate ? <time dateTime={issuedAt.toISOString()}>{invoiceDate.format(issuedAt)}<br />{invoiceTime.format(issuedAt)}</time> : '—'}</td>
                       <td>
                         <b>{report.number}</b>
                       </td>
@@ -541,19 +698,19 @@ export default function Billing({
                             ₹{reportDue.toFixed(2)} Due
                           </span>
                         ) : (
-                          <span className="status final">Paid</span>
+                          <span className="status final">{refunded ? 'Refunded' : 'Paid'}</span>
                         )}
                       </td>
                       <td>
                         <span className="payment-mode-tag">
-                          {report.paymentMethod || 'Cash'}
+                          {report.paymentMethod || '—'}
                         </span>
                       </td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           className="secondary small"
-                          disabled={reportDue > 0}
+                          disabled={reportDue > 0 || refunded}
                           title={
                             reportDue > 0
                               ? `Cannot generate invoice: Collect balance due of ₹${reportDue.toFixed(
@@ -573,9 +730,9 @@ export default function Billing({
                 })
               ) : (
                 <tr>
-                  <td colSpan="8" className="empty">
-                    {registerQuery
-                      ? 'No bills match your search.'
+                  <td colSpan="10" className="empty">
+                    {registerQuery || registerType || registerStatus
+                      ? 'No bills match your filters.'
                       : 'No billing records yet. Book tests for a patient to create a bill.'}
                   </td>
                 </tr>
@@ -583,7 +740,7 @@ export default function Billing({
             </tbody>
           </table>
         </div>
-        {matchingBills.length > 0 && (
+        {billCount > 0 && (!history.loading || propReports) && (
           <nav className="billing-register-pagination" aria-label="Collection register pagination">
             <div className="billing-register-page-controls">
               <button type="button" disabled={currentRegisterPage === 1}
@@ -599,11 +756,13 @@ export default function Billing({
               </button>
             </div>
             <div className="billing-register-page-summary">
-              Showing <b>{registerStart + 1}–{registerStart + visibleBills.length}</b> of <b>{matchingBills.length}</b> bills
+              Showing <b>{registerStart + 1}–{registerStart + visibleBills.length}</b> of <b>{billCount}</b> bills
             </div>
           </nav>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

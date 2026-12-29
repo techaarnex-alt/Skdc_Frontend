@@ -1,0 +1,100 @@
+.interpretation-editor{border:1px solid #b9c7d5;border-radius:6px;background:white;color:#172b3a;min-width:0;max-width:100%;white-space:normal;font-weight:normal}
+.interpretation-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:7px;background:#f2f6f9;border-bottom:1px solid #ccd6df}
+.interpretation-toolbar button,.interpretation-toolbar select{font:12px Arial,sans-serif;padding:5px;border:1px solid #c7d2de;border-radius:3px;background:white;color:#172b3a;cursor:pointer;max-width:160px}
+.interpretation-toolbar button[aria-pressed=true]{background:#d3e8fc}
+.interpretation-editor .interpretation-toolbar button:hover {
+  background: white;
+  color: #172b3a;
+  box-shadow: none;
+  transform: none;
+}
+.interpretation-table-picker { position: relative; }
+.interpretation-table-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 10;
+  width: 260px;
+  padding: 10px;
+  background: white;
+  border: 1px solid #b9c7d5;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #172b3a26;
+  font-size: 12px;
+}
+.interpretation-table-picker-header,
+.interpretation-table-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.interpretation-table-picker-header label { display: flex; align-items: center; gap: 4px; }
+.interpretation-table-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-block: 10px;
+}
+.interpretation-table-grid button { min-width: 0; height: 22px; padding: 0; }
+.interpretation-editor .interpretation-toolbar .interpretation-table-grid button[data-highlighted=true] {
+  background: #172b3a;
+  border-color: #172b3a;
+}
+.interpretation-toolbar input[type=color]{width:30px;height:27px;padding:2px}
+.interpretation-editor .tiptap{padding:12px;min-height:160px;outline:none;max-height:500px;overflow:auto}
+.interpretation-editor.is-fullscreen{position:fixed;inset:10px;z-index:10000;overflow:auto}
+.interpretation-editor.is-fullscreen .tiptap{min-height:65vh;max-height:75vh}
+.interpretation-editor textarea{width:100%;min-height:220px;font-family:monospace}
+.interpretation-editor footer{padding:5px 10px;font-size:11px;color:#53677a}
+.interpretation-content p,.interpretation-editor .tiptap p{margin:0 0 .45em;min-height:1em}
+.interpretation-content table,.interpretation-editor table{border-collapse:collapse;table-layout:fixed;width:100%;margin:8px 0}
+.interpretation-content td,.interpretation-content th,.interpretation-editor td,.interpretation-editor th{border:1px solid #687582;padding:5px;min-width:25px;vertical-align:top;position:relative;white-space:normal;overflow-wrap:anywhere}
+.interpretation-editor .selectedCell{background:#d5eafa}
+.interpretation-editor .column-resize-handle{position:absolute;right:-2px;top:0;bottom:0;width:4px;background:#4d93d3;pointer-events:none}
+.interpretation-editor .resize-cursor{cursor:col-resize}
+.interpretation-content{white-space:normal;overflow-wrap:anywhere;text-transform:none;font-weight:normal}
+.interpretation-content *{max-width:100%;box-sizing:border-box}
+.interpretation-content ul,.interpretation-editor ul{list-style:disc;padding-left:24px}
+.interpretation-content ol,.interpretation-editor ol{list-style:decimal;padding-left:24px}
+.interpretation-content h1{font-size:1.6em}.interpretation-content h2{font-size:1.4em}.interpretation-content h3{font-size:1.2em}
+
+.interpretation-editor { border-radius: 10px; }
+.interpretation-toolbar {
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px 10px 0 0;
+}
+.interpretation-editor .interpretation-toolbar :is(button, select) {
+  width: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.interpretation-toolbar label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+}
+.interpretation-editor .interpretation-toolbar .interpretation-swatch {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  background: var(--swatch);
+}
+.interpretation-editor .interpretation-toolbar .interpretation-table-grid button {
+  min-height: 22px;
+  padding: 0;
+}
+.interpretation-table-tools {
+  background: #f9fbfd;
+  border-radius: 0;
+}
+.interpretation-table-tools > strong { font-size: 12px; padding-right: 4px; }
+.interpretation-editor .interpretation-toolbar :is(button, select):focus-visible {
+  outline: 2px solid #2563a5;
+  outline-offset: 1px;
+}

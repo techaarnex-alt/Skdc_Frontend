@@ -6,7 +6,7 @@ import { LuPlus } from 'react-icons/lu';
 import './Sidebar.css';
 
 export default function Sidebar() {
-  const { view, setView, handleLogout, sidebarCollapsed, toggleSidebar } = useApp();
+  const { view, setView, syncWithBackend, handleLogout, sidebarCollapsed, toggleSidebar, currentUser } = useApp();
 
   const isExpanded = !sidebarCollapsed;
 
@@ -27,13 +27,15 @@ export default function Sidebar() {
     { key: 'business', label: 'Business Reports' },
     { key: 'profile', label: 'Laboratory Profile' },
     { key: 'setting', label: 'System Settings' },
+    ...(currentUser?.role === 'administrator' ? [{ key: 'reportlayout', label: 'Report Layout Settings', nested: true }] : []),
     // { key: 'logout', label: 'Log out' },
   ];
 
   const handleNavClick = (key) => {
-    const path = key === 'tests' ? '/test-catalogue' : (key === 'dashboard' ? '/' : `/${key}`);
+    const path = key === 'reportlayout' ? '/setting/report-layout' : key === 'tests' ? '/test-catalogue' : (key === 'dashboard' ? '/' : `/${key}`);
     window.history.pushState({}, '', path);
-    setView(key);
+    if (key === view && key !== 'tests') syncWithBackend?.(key);
+    else setView(key);
   };
 
   return (
@@ -88,18 +90,18 @@ export default function Sidebar() {
 
         {/* Navigation List */}
         <nav className="sidebar-nav">
-          {navItems.map(({ key, label }) => {
+          {navItems.map(({ key, label, nested }) => {
             const isActive = view === key;
             return (
               <button
                 key={key}
                 type="button"
-                className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                className={`sidebar-nav-item ${nested && isExpanded ? 'sidebar-settings-child' : ''} ${isActive ? 'active' : ''}`}
                 onClick={() => handleNavClick(key)}
                 title={!isExpanded ? label : undefined}
               >
                 <span className="sidebar-icon-wrapper">
-                  <NavIcon name={key} />
+                  <NavIcon name={nested ? 'setting' : key} />
                 </span>
                 {isExpanded && <span className="sidebar-nav-label">{label}</span>}
               </button>

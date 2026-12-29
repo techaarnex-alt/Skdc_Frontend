@@ -272,10 +272,11 @@ const backendApi = {
     return handleResponse(res);
   },
 
-  async getInvoices(params = {}) {
+  async getInvoices(params = {}, signal) {
     const query = new URLSearchParams(params).toString();
     const res = await session.request(`${API_BASE}/invoices${query ? `?${query}` : '?limit=100'}`, {
       headers: getAuthHeaders(),
+      signal,
     });
     return handleResponse(res);
   },
@@ -326,6 +327,14 @@ const backendApi = {
     return handleResponse(res);
   },
 
+  getReportLayout(signal) {
+    return request('/laboratory/report-layout', 'GET', undefined, signal);
+  },
+
+  updateReportLayout(layout) {
+    return request('/laboratory/report-layout', 'PATCH', { layout });
+  },
+
   async getLaboratory() {
     const res = await session.request(`${API_BASE}/laboratory`, {
       headers: getAuthHeaders(),
@@ -342,6 +351,9 @@ const backendApi = {
     return handleResponse(res);
   },
 
+  addReportInterpretation(id, payload) {
+    return request('/reports/' + encodeURIComponent(id) + '/interpretations', 'POST', payload);
+  },
   // Nested Test Catalogue API
   getCatalogueCategories(signal) {
     return request('/test-catalogue/categories', 'GET', undefined, signal);

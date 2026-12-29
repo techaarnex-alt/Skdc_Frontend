@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { useApp } from '../../context/AppContext';
 import ReportDocument from './ReportDocument';
+import { normalizeReportLayout } from '../../utils/reportLayout';
 
 export default function ReportPreview() {
   const {
     selected,
     selectedPatient,
     labProfile,
+    currentUser,
     reportPrintMode,
     reportPrintOption,
     setReportPrintOption,
@@ -18,6 +20,19 @@ export default function ReportPreview() {
     syncSavedReport,
     setView,
   } = useApp();
+  const labId = currentUser?.laboratory?._id || currentUser?.laboratory?.id || currentUser?.laboratoryId;
+  const [layoutState, setLayoutState] = useState({ loading: true, error: '', config: null });
+  const [layoutAttempt, setLayoutAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLayoutState({ loading: true, error: '', config: null });
+    api.getReportLayout(controller.signal).then(({ layout }) => {
+      if (!controller.signal.aborted) setLayoutState({ loading: false, error: '', config: normalizeReportLayout(layout) });
+    }).catch(error => {
+      if (!controller.signal.aborted) setLayoutState({ loading: false, error: error.message || 'Could not load report layout.', config: null });
+    });
+    return () => controller.abort();
+  }, [labId, selected?.id, layoutAttempt]);
 
   useEffect(() => {
     const id = selected?.backendId;
@@ -42,6 +57,7 @@ export default function ReportPreview() {
   const unresolved = selected.status === 'Final' ? [] : selected.tests.filter((item) => !item.optional &&
     (item.formulaSnapshot || item.resultConfig?.control === 'calculated') &&
     (!String(item.value ?? '').trim() || !['CALCULATED', 'OVERRIDDEN'].includes(item.calculation?.status)));
+  const layoutReady = !layoutState.loading && !layoutState.error;
 
   return (
     <div className="page-container preview-container">
@@ -64,13 +80,13 @@ export default function ReportPreview() {
               <option value="with">With letterhead</option>
               <option value="without">Without letterhead</option>
             </select>
-            <button disabled={unresolved.length > 0} onClick={() => setReportPrintMode(reportPrintOption)}>
+            <button disabled={!layoutReady || unresolved.length > 0} onClick={() => setReportPrintMode(reportPrintOption)}>
               Print report
             </button>
             <button
               className="secondary"
               type="button"
-              disabled={isGeneratingReportPdf || unresolved.length > 0}
+              disabled={!layoutReady || isGeneratingReportPdf || unresolved.length > 0}
               onClick={shareReportPdf}
             >
               {isGeneratingReportPdf ? 'Generating PDF…' : 'Share PDF'}
@@ -80,17 +96,20 @@ export default function ReportPreview() {
       </header>
       {unresolved.length > 0 && <p role="status">Save valid calculation results before printing or exporting. Review {unresolved.map((item) => item.name).join(', ')}.</p>}
 
-      <ReportDocument
+      {layoutState.loading && <p role="status">Loading the laboratory report layout…</p>}
+      {layoutState.error && <p role="alert">{layoutState.error} <button type="button" onClick={() => setLayoutAttempt(value => value + 1)}>Retry layout</button></p>}
+      {layoutReady && <ReportDocument
         report={selected}
         patient={selectedPatient}
         labProfile={labProfile}
+        layoutConfig={layoutState.config}
         withoutLetterhead={
           reportPrintOption === 'without' ||
           reportPrintMode === 'without' ||
           reportPdfMode === 'without'
         }
         pdfExport={reportPdfMode !== null}
-      />
+      />}
     </div>
   );
 }

@@ -6,14 +6,14 @@ export default function DynamicResultInput({ test, allowPartial = false, value, 
   const options = test.resultConfig?.options?.filter((item) => item.isActive) || [];
   const label = test.name + ' result';
   if (control === 'calculated' || test.formulaSnapshot) {
-    return <input aria-label={label} data-report-item-id={test.reportItemId} readOnly value={value ?? ''} className="!border-orange-400" />;
+    return <input aria-label={label} data-report-item-id={test.reportItemId} readOnly tabIndex={-1} value={value ?? ''} className="!border-orange-400" />;
   }
   if (control === 'radio') return <div role="radiogroup" aria-label={label} data-report-item-id={test.reportItemId} className="flex flex-wrap gap-2">
     {options.map((item) => <label key={item.id}>
       <input type="radio" name={test.reportItemId} required={required} checked={optionIds.includes(item.id)}
         onChange={() => onOptions([item.id])} /> {item.label}
     </label>)}
-    {!!optionIds.length && <button type="button" onClick={() => onOptions([])}>Clear</button>}
+    {!!optionIds.length && <button type="button" tabIndex={-1} onClick={() => onOptions([])}>Clear</button>}
   </div>;
   if (control === 'select' || control === 'multi-select') {
     const multiple = control === 'multi-select';

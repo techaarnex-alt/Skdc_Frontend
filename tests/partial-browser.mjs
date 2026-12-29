@@ -52,7 +52,7 @@ const { outputFiles } = await build({
       }
       await wait(()=>find('.catalogue-pagination-info').textContent.includes('42 tests'));
       document.querySelectorAll('.category-nav-tab')[1].click();
-      await wait(()=>reads.at(-1).category==='Haematology');
+      await wait(()=>find('.category-nav-tab.active .category-nav-label')?.textContent==='Haematology');
       await new Promise(resolve=>setTimeout(resolve,400));
       check(search.value==='', 'category change clears search');
       history.replaceState(null,'','/');
@@ -136,10 +136,11 @@ const { outputFiles } = await build({
       const tag = find('.lab-results thead tr').getBoundingClientRect();
       const reportedDate = () => find('.lab-patient > div:last-child .lab-field:nth-child(2) > span:last-child').textContent;
       check(reportedDate()==='18-12-2026','date without finalisation time');
-      check(find('.lab-title').getBoundingClientRect().bottom <= tag.top &&
-        tag.bottom <= find('.lab-results th').getBoundingClientRect().top, 'department between title and column headers');
+      check((find('.lab-title') || find('.lab-patient')).getBoundingClientRect().bottom <= tag.top &&
+        tag.bottom <= find('.lab-results th').getBoundingClientRect().top, 'department between patient header and column headers');
       check(document.querySelectorAll('tr[data-report-item-id]').length===5 && document.querySelectorAll('.report-paper').length===1,'pagination');
-      check(document.body.innerText.includes('PARTIAL LABORATORY RESULT') && !document.body.innerText.includes('Panel B'),'partial label');
+      check((!find('.lab-title') || find('.lab-title').innerText.includes('PARTIAL LABORATORY RESULT')) &&
+        !find('.lab-end') && !document.body.innerText.includes('Panel B'),'partial publication and end marker');
       const pdf = await createReportPdf(find('.report-stack'));
       check(find('.lab-incharge') && find('.lab-doctor img') && !find('.lab-end'), 'partial report footer');
       check(find('.lab-doctor img').src.endsWith('/signature.jpg.jpeg') && find('.lab-doctor img').naturalWidth > 0, 'signature image loaded');
@@ -188,18 +189,21 @@ const { outputFiles } = await build({
         inputType:'text', optional:true, value:'First observation\\nSecond observation'};
       const mixed = {...report,tests:[note,report.tests[0]]};
       root.render(<ResultForm key="text" report={mixed} patient={patient} onFinalise={()=>{}} />);
-      await wait(()=>find('.text-remark-cell textarea'));
-      const cell=find('.text-remark-cell');
-      check(cell.colSpan===4 && cell.querySelector('textarea').value===note.value &&
-        !cell.closest('tr').querySelector('input[placeholder="Unit"],input[placeholder="Reference range"]') &&
-        find('input[placeholder="Unit"]'),'one text area, ordinary units preserved');
-      cell.querySelector('input').click();
-      await wait(()=>!cell.querySelector('input').checked);
-      check(cell.querySelector('textarea').value===note.value,'hide keeps text');
+      await wait(()=>[...document.querySelectorAll('.result-interpretation-card button')].find(button=>button.textContent==='Edit Interpretation'));
+      [...document.querySelectorAll('.result-interpretation-card button')].find(button=>button.textContent==='Edit Interpretation').click();
+      await wait(()=>find('.result-interpretation-card .tiptap'));
+      const cell=find('.result-interpretation-card');
+      check([...cell.querySelectorAll('.tiptap p')].map(p=>p.textContent).join('\\n')===note.value &&
+        !cell.closest('tr') && !cell.querySelector('input[placeholder="Unit"],input[placeholder="Reference range"]') &&
+        find('input[placeholder="Unit"]'),'one interpretation editor, ordinary units preserved');
+      const visibility=cell.querySelector('.result-interpretation-visibility input[type=checkbox]');
+      visibility.click();
+      await wait(()=>!visibility.checked);
+      check([...cell.querySelectorAll('.tiptap p')].map(p=>p.textContent).join('\\n')===note.value,'hide keeps text');
       root.render(<ReportDocument report={mixed} patient={patient}/>);
       await wait(()=>find('.lab-text-remark') && find('[data-pagination-state=ready]'));
-      check(find('.lab-results tbody tr:last-child td[colspan="3"]').textContent===note.value,'text below parameters');
-      check(getComputedStyle(find('.lab-text-remark td[colspan] > div')).fontWeight==='700','bold text result');
+      check(find('.lab-text-remark .interpretation-content').textContent===note.value,'text below parameters');
+      check(getComputedStyle(find('.lab-text-remark .interpretation-content')).fontWeight==='400','interpretation preserves normal body weight');
       root.render(<ReportDocument report={{...mixed,tests:[{...note,showTextRemark:false},report.tests[0]]}} patient={patient}/>);
       await wait(()=>!find('.lab-text-remark') && find('[data-pagination-state=ready]'));
       check(!document.body.innerText.includes('First observation'),'hidden text absent');

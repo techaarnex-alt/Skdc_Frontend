@@ -54,6 +54,7 @@ export function AppProvider({ children }) {
       if (pathname.startsWith('/doctors')) return 'doctors';
       if (pathname.startsWith('/business')) return 'business';
       if (pathname.startsWith('/profile')) return 'profile';
+      if (pathname === '/setting/report-layout') return 'reportlayout';
       if (pathname.startsWith('/setting')) return 'setting';
       if (pathname.startsWith('/newreport')) return 'newreport';
     } catch { }
@@ -64,6 +65,7 @@ export function AppProvider({ children }) {
   const [view, setView] = useState(getInitialView);
   const [selectedId, setSelectedId] = useState(null);
   const [invoiceId, setInvoiceId] = useState(null);
+  const [selectedInvoiceBill, setSelectedInvoiceBill] = useState(null);
   const [patientRecordId, setPatientRecordId] = useState(null);
   const [newReportPatientId, setNewReportPatientId] = useState('');
   const [newReportDoctorId, setNewReportDoctorId] = useState('');
@@ -126,8 +128,14 @@ export function AppProvider({ children }) {
   const [testGroups, setTestGroups] = useState([]);
   const [dashboardStats, setDashboardStats] = useState(null);
   const workspaceSyncRef = useRef(0);
+  const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
+  const [syncedWorkspaceKey, setSyncedWorkspaceKey] = useState('');
   const [reportPage, setReportPage] = useState(1);
   const [reportPages, setReportPages] = useState(1);
+  const currentWorkspaceKey = loggedIn && ['reports', 'results', 'patientrecord'].includes(view)
+    ? `${view}:${view === 'reports' ? reportPage : view === 'patientrecord' ? (patientRecordId || '') : ''}`
+    : '';
+  const workspaceLoading = Boolean(currentWorkspaceKey) && (workspaceSyncing || syncedWorkspaceKey !== currentWorkspaceKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,10 +154,13 @@ export function AppProvider({ children }) {
       setDashboardStats(null);
       setReportPage(1);
       setReportPages(1);
+      setWorkspaceSyncing(false);
+      setSyncedWorkspaceKey('');
       setTestGroups([]);
       setLabProfile(DEFAULT_LAB_PROFILE);
       setSelectedId(null);
       setInvoiceId(null);
+      setSelectedInvoiceBill(null);
       setPatientRecordId(null);
       setNewReportPatientId('');
       setNewReportDoctorId('');
@@ -203,6 +214,8 @@ export function AppProvider({ children }) {
         setView('business');
       } else if (pathname.startsWith('/profile')) {
         setView('profile');
+      } else if (pathname === '/setting/report-layout') {
+        setView('reportlayout');
       } else if (pathname.startsWith('/setting')) {
         setView('setting');
       } else if (pathname.startsWith('/newreport')) {
@@ -363,6 +376,13 @@ export function AppProvider({ children }) {
     // catalogue is loaded separately above because it is shared by the
     // patient-registration and booking screens.
     const requestId = ++workspaceSyncRef.current;
+    const targetKey = ['reports', 'results', 'patientrecord'].includes(requestedView)
+      ? `${requestedView}:${requestedView === 'reports' ? reportPage : requestedView === 'patientrecord' ? (patientRecordId || '') : ''}`
+      : '';
+    if (targetKey) {
+      setSyncedWorkspaceKey('');
+      setWorkspaceSyncing(true);
+    }
     try {
       const needsPatients = ['patients', 'newreport'].includes(requestedView);
       const needsDoctors = requestedView === 'doctors';
@@ -372,7 +392,7 @@ export function AppProvider({ children }) {
           ? { limit: 10 }
           : requestedView === 'reports'
             ? { status: 'Final', limit: 100, page: reportPage }
-            : ['billing', 'doctors'].includes(requestedView)
+            : requestedView === 'doctors'
               ? { limit: 100 }
               : requestedView === 'patientrecord' && patientRecordId
                 ? {
@@ -657,15 +677,24 @@ export function AppProvider({ children }) {
       // Individual requests are handled independently above, but retain the
       // existing screen data if the API is temporarily unavailable.
       console.warn('Workspace data load failed:', error);
+    } finally {
+      if (requestId === workspaceSyncRef.current) {
+        if (targetKey) setSyncedWorkspaceKey(targetKey);
+        setWorkspaceSyncing(false);
+      }
     }
   };
 
+  const activeRecordSyncId = view === 'patientrecord' ? patientRecordId : '';
   useEffect(() => {
     if (loggedIn && view !== 'tests') {
       syncWithBackend();
     }
-    return () => { workspaceSyncRef.current++; };
-  }, [loggedIn, view, reportPage]);
+    return () => {
+      workspaceSyncRef.current++;
+      setSyncedWorkspaceKey('');
+    };
+  }, [loggedIn, view, reportPage, activeRecordSyncId]);
 
   useEffect(() => {
     const syncStorage = (event) => {
@@ -686,10 +715,12 @@ export function AppProvider({ children }) {
     data.patients.find(patient => patient.id === selected.patientId) ||
     (selected.patientSnapshot && { ...selected.patientSnapshot, id: selected.patientSnapshot.patientNumber || selected.patientId })
   );
-  const invoiceReport = data.reports.find((report) => report.id === invoiceId);
+  const invoiceReport = selectedInvoiceBill?.id === invoiceId
+    ? selectedInvoiceBill
+    : data.reports.find((report) => report.id === invoiceId);
   const invoicePatient =
     invoiceReport &&
-    data.patients.find((patient) => patient.id === invoiceReport.patientId);
+    (data.patients.find((patient) => patient.id === invoiceReport.patientId) || invoiceReport.patientSnapshot);
   const recordPatient = data.patients.find(
     (patient) => patient.id === patientRecordId
   );
@@ -1235,6 +1266,8 @@ export function AppProvider({ children }) {
             : t.widal ? { widal: t.widal } : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
           remark: t.remark,
           showTextRemark: t.showTextRemark,
+          contentFormat: t.contentFormat,
+          reviewed: t.reviewed,
         }));
         finalized = await api.finalizeReport(targetId, {
           expectedVersion: report.version,
@@ -1300,6 +1333,7 @@ export function AppProvider({ children }) {
       );
       return;
     }
+    setSelectedInvoiceBill(report.invoice ? report : null);
     setInvoiceId(report.id);
     setView('invoice');
   };
@@ -2148,6 +2182,7 @@ export function AppProvider({ children }) {
     recordPatient,
     finalReports,
     reportPage, reportPages, setReportPage,
+    workspaceLoading,
     totalPatients,
     todayPatients,
     todayBookings,

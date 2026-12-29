@@ -18,9 +18,10 @@ import TestCatalogue from './components/catalogue/TestCatalogue';
 import BusinessReport from './components/business/BusinessReport';
 import Profile from './components/profile/Profile';
 import Settings from './components/settings/Settings';
+import ReportLayoutSettings from './components/settings/ReportLayoutSettings';
 
 export default function App() {
-  const { loggedIn, authChecking, view, sidebarCollapsed } = useApp();
+  const { loggedIn, authChecking, view, sidebarCollapsed, currentUser } = useApp();
 
   if (authChecking) {
     return (
@@ -61,6 +62,7 @@ export default function App() {
             {view === 'business' && <BusinessReport />}
             {view === 'profile' && <Profile />}
             {view === 'setting' && <Settings />}
+            {view === 'reportlayout' && (currentUser?.role === 'administrator' ? <ReportLayoutSettings /> : <Settings />)}
           </div>
         </main>
       </div>

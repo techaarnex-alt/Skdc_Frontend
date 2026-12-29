@@ -456,3 +456,4 @@ aside.sidebar-aside.is-collapsed {
     box-shadow: none !important;
   }
 }
+.sidebar-nav .sidebar-settings-child { padding-inline-start: 24px; }

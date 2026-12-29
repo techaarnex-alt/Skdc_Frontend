@@ -35,12 +35,13 @@ export default function InvoiceDocument({
       );
 
   const computedSubtotal = lineItems.reduce((sum, item) => sum + Number(item.rate || 0), 0);
-  const fee = computedSubtotal > 0 ? computedSubtotal : Number(report.fee || 0);
+  const fee = report.invoice ? Number(report.invoice.total || 0)
+    : computedSubtotal > 0 ? computedSubtotal : Number(report.fee || 0);
   const discount = Number(report.discount || 0);
   const paid = Number(report.paid || 0);
   const netFee = Math.max(0, fee - discount);
   const due = Math.max(0, netFee - paid);
-  const invoiceNo = `SKDC/INV/${String(report.number || '')
+  const invoiceNo = report.invoice?.invoiceNumber || `SKDC/INV/${String(report.number || '')
     .replace(/\D/g, '')
     .padStart(4, '0')}`;
   const labPhones =

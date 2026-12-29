@@ -1,6 +1,13 @@
 .billing-section-container {
+  width: 100%;
+  min-width: 0;
   max-width: 1180px;
   margin: 0 auto;
+}
+
+.billing-section-container > .page-head {
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .billing-receipt-subtitle {
@@ -455,3 +462,57 @@
   font-size: 12px;
 }
 
+.billing-table-panel .billing-table-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.billing-table-header h2 { margin: 0; font-size: 1.05rem; color: #134e4a; }
+.billing-table-header p { margin: 4px 0 0; font-size: 0.82rem; color: #475569; }
+.billing-history-filters {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.billing-history-filters .billing-register-search { margin: 0; flex: 1 1 250px; }
+.billing-history-selects { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.billing-history-selects select { width: auto; padding: 6px 9px; font-size: 0.82rem; }
+.billing-table-panel .billing-history-scroll {
+  box-sizing: border-box;
+  width: 100%;
+  margin-block: 12px;
+  padding: clamp(6px, 0.75vw, 12px);
+  overflow-x: auto;
+  border: 1px solid #c6deda;
+  border-radius: 8px;
+}
+.billing-table-panel .billing-table {
+  table-layout: fixed;
+  min-width: 1010px;
+}
+.billing-table-panel .billing-table th:nth-child(1) { width: 12%; }
+.billing-table-panel .billing-table th:nth-child(2) { width: 13%; }
+.billing-table-panel .billing-table th:nth-child(3) { width: 11%; }
+.billing-table-panel .billing-table th:nth-child(4) { width: 14%; }
+.billing-table-panel .billing-table th:nth-child(5) { width: 9%; }
+.billing-table-panel .billing-table th:nth-child(6) { width: 8%; }
+.billing-table-panel .billing-table th:nth-child(7) { width: 8%; }
+.billing-table-panel .billing-table th:nth-child(8) { width: 9%; }
+.billing-table-panel .billing-table th:nth-child(9) { width: 8%; }
+.billing-table-panel .billing-table th:nth-child(10) { width: 8%; }
+.billing-table-panel .billing-table :is(td, th) {
+  box-sizing: border-box;
+  padding: 10px 11px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.billing-table-panel .billing-table td button {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-inline: 6px;
+}
+.billing-table-panel .billing-table time { white-space: nowrap; font-size: 0.8rem; }

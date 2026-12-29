@@ -1,3 +1,4 @@
+import InterpretationEditor from "../common/InterpretationEditor";
 import ParameterConfigPanel from "./ParameterConfigPanel";
 import React, { useState, useEffect } from "react";
 import { scheduleCatalogueRead } from "./scheduleCatalogueRead";
@@ -46,6 +47,7 @@ export default function TestEdit({
     order: 1,
     note: "",
     sampleType: "",
+    interpretations: [],
     parameters: [],
   });
 
@@ -109,6 +111,7 @@ export default function TestEdit({
             order: data.order || 1,
             note: data.note || "",
             sampleType: data.sampleType || "",
+            interpretations: data.interpretations || [],
             parameters: Array.isArray(data.parameters) ? data.parameters : [],
           });
         } catch (err) {
@@ -525,14 +528,15 @@ export default function TestEdit({
 
               <label className="form-field">
                 <span className="field-label">Default Result</span>
-                <input
+                {formData.inputType === 'text' ? <InterpretationEditor value={formData.defaultResult} contentFormat={formData.contentFormat}
+                  onChange={html => setFormData(prev => ({ ...prev, defaultResult: html, contentFormat: 'html' }))} /> : (                <input
                   type="text"
                   value={formData.defaultResult}
                   onChange={(e) =>
                     handleChange("defaultResult", e.target.value)
                   }
                   placeholder="e.g. Negative"
-                />
+                />)} 
               </label>
             </div>
           )}
@@ -772,6 +776,21 @@ export default function TestEdit({
                         >
                           <LuTrash2 />
                         </button>
+                        {param.inputType === "text" && !param.testId && (
+                          <button type="button" className="cat-btn-secondary"
+                            onClick={() => setFormData(prev => ({
+                              ...prev,
+                              parameters: prev.parameters.filter((_, index) => index !== pIdx),
+                              interpretations: [...prev.interpretations, {
+                                id: crypto.randomUUID(), name: param.name,
+                                defaultResult: param.defaultResult || "",
+                                contentFormat: param.contentFormat || "plain",
+                                showTextRemark: param.showTextRemark !== false,
+                              }],
+                            }))}>
+                            Move to Interpretations
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -805,20 +824,10 @@ export default function TestEdit({
               onClick={() =>
                 setFormData((prev) => ({
                   ...prev,
-                  parameters: [
-                    ...prev.parameters,
-                    {
-                      order: prev.parameters.length + 1,
-                      name: "",
-                      unit: "",
-                      referenceRange: "",
-                      inputType: "text",
-                      defaultResult: "",
-                      rate: 0,
-                      optional: true,
-                      showTextRemark: true,
-                    },
-                  ],
+                  interpretations: [...prev.interpretations, {
+                    id: crypto.randomUUID(), name: "", defaultResult: "",
+                    contentFormat: "html", showTextRemark: true,
+                  }],
                 }))
               }
             >
@@ -826,8 +835,7 @@ export default function TestEdit({
             </button>
           </div>
 
-          {formData.parameters.map((param, pIdx) => {
-            if (param.inputType !== "text") return null;
+          {formData.interpretations.map((param, pIdx) => {
             return (
               <div
                 key={param.id || param._id || pIdx}
@@ -846,9 +854,9 @@ export default function TestEdit({
                       value={param.name || ""}
                       placeholder="e.g. General Blood Picture(G.B.P)"
                       onChange={(e) => {
-                        const next = [...formData.parameters];
+                        const next = [...formData.interpretations];
                         next[pIdx] = { ...next[pIdx], name: e.target.value };
-                        setFormData((prev) => ({ ...prev, parameters: next }));
+                        setFormData((prev) => ({ ...prev, interpretations: next }));
                       }}
                       required
                     />
@@ -859,47 +867,42 @@ export default function TestEdit({
                       type="checkbox"
                       checked={param.showTextRemark !== false}
                       onChange={(e) => {
-                        const next = [...formData.parameters];
+                        const next = [...formData.interpretations];
                         next[pIdx] = {
                           ...next[pIdx],
                           showTextRemark: e.target.checked,
                         };
-                        setFormData((prev) => ({ ...prev, parameters: next }));
+                        setFormData((prev) => ({ ...prev, interpretations: next }));
                       }}
                     />
                     <span>Show on report</span>
+                  </label>
+                  <label className="cat-checkbox-label mt-4">
+                    <input type="checkbox" checked={param.autoLoadOnBooking !== false}
+                      onChange={event => {
+                        const checked = event.target.checked;
+                        setFormData(prev => ({ ...prev, interpretations: prev.interpretations.map((item, index) => index === pIdx ? { ...item, autoLoadOnBooking: checked } : item) }));
+                      }} />
+                    <span>Automatically load on new booking</span>
                   </label>
 
                   <button
                     type="button"
                     className="cat-action-btn delete small mt-4"
-                    onClick={() => removeParam(pIdx)}
+                    onClick={() => setFormData(prev => ({ ...prev, interpretations: prev.interpretations.filter((_, index) => index !== pIdx) }))}
                     title="Remove interpretation"
                   >
                     <LuTrash2 />
                   </button>
                 </div>
 
-                <label className="form-field">
+                <div className="form-field">
                   <span className="field-label">
                     Interpretation Text (Enter se next line)
                   </span>
-                  <textarea
-                    rows={3}
-                    value={param.defaultResult || ""}
-                    placeholder={
-                      "Rbcs count is decreased and are normocytic normochromic.\nPlatelets are reduced in number"
-                    }
-                    onChange={(e) => {
-                      const next = [...formData.parameters];
-                      next[pIdx] = {
-                        ...next[pIdx],
-                        defaultResult: e.target.value,
-                      };
-                      setFormData((prev) => ({ ...prev, parameters: next }));
-                    }}
-                  />
-                </label>
+                  <InterpretationEditor value={param.defaultResult || ""} contentFormat={param.contentFormat}
+                    onChange={html => setFormData(prev => ({ ...prev, interpretations: prev.interpretations.map((p, i) => i === pIdx ? { ...p, defaultResult: html, contentFormat: 'html' } : p) }))} />
+                </div>
               </div>
             );
           })}

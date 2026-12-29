@@ -25,6 +25,8 @@ export default function ReportList({
   onOpen,
   onResults,
   onEdit,
+  loading = false,
+  loadingMessage = 'Loading reports…',
   emptyMessage = 'No reports created yet.',
 }) {
   return (
@@ -41,7 +43,16 @@ export default function ReportList({
           </tr>
         </thead>
         <tbody>
-          {reports.length ? (
+          {loading ? (
+            <tr>
+              <td colSpan="6" className="empty">
+                <div className="workspace-loading workspace-loading-table" role="status" aria-live="polite">
+                  <span className="workspace-spinner" aria-hidden="true" />
+                  <span>{loadingMessage}</span>
+                </div>
+              </td>
+            </tr>
+          ) : reports.length ? (
             reports.map((report) => {
               const patient = patients.find(
                 (item) => item.id === report.patientId
