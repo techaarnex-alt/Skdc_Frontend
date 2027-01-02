@@ -1418,15 +1418,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  const printCatalogue = () => {
-    document.body.classList.add('print-catalogue');
-    printDocument('SKDC-Test-Availability');
-    window.setTimeout(
-      () => document.body.classList.remove('print-catalogue'),
-      1000
-    );
-  };
-
   const createReport = async (event) => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -2206,7 +2197,6 @@ export function AppProvider({ children }) {
     openReport,
     openInvoice,
     shareReportPdf,
-    printCatalogue,
     createReport,
     addTest,
     saveTest,

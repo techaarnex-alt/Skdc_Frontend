@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useReducer } from 're
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
 import { scheduleCatalogueRead } from './scheduleCatalogueRead';
+import { loadPrintableCatalogue, openCataloguePrint } from './cataloguePrint';
 import CategoryNav from './CategoryNav';
 import CatalogueTable from './CatalogueTable';
 import TestView from './TestView';
@@ -44,12 +45,41 @@ const parseCataloguePath = () => {
 export default function TestCatalogue() {
   const formulaId = new URLSearchParams(window.location.search).get('formula');
   const [showFormulas, setShowFormulas] = useState(Boolean(formulaId));
-  const { printCatalogue, currentUser } = useApp();
+  const { currentUser } = useApp();
   const canManageFormulas = ['administrator', 'pathologist'].includes(currentUser?.role);
 
   // Route state
   const [route, setRoute] = useState(parseCataloguePath);
   const [notice, setNotice] = useState('');
+  const [printLoading, setPrintLoading] = useState(false);
+  const [printError, setPrintError] = useState('');
+
+  const handlePrintCatalogue = async () => {
+    setPrintError('');
+    const preview = window.open('about:blank', '_blank');
+    if (!preview) {
+      setPrintError('Print preview was blocked. Allow pop-ups for this site and try again.');
+      return;
+    }
+
+    setPrintLoading(true);
+    try {
+      preview.opener = null;
+      preview.document.title = 'SKDC-Test-Availability';
+      preview.document.body.textContent = 'Loading saved test catalogue…';
+      const groups = await loadPrintableCatalogue(api, AbortSignal.timeout(30000));
+      if (preview.closed) return;
+      openCataloguePrint(preview, groups);
+    } catch (error) {
+      preview.close();
+      const message = error.name === 'TimeoutError'
+        ? 'Loading the saved catalogue timed out. Please try again.'
+        : error.message || 'Please try again.';
+      setPrintError(`Could not open the test catalogue print preview. ${message}`);
+    } finally {
+      setPrintLoading(false);
+    }
+  };
 
   // Categories & Dynamic Counts
   const [categoriesData, setCategoriesData] = useState({ categories: [], totals: {} });
@@ -226,11 +256,9 @@ export default function TestCatalogue() {
           {canManageFormulas && <button type="button" className="secondary" onClick={() => setShowFormulas((current) => !current)}>
             {showFormulas ? 'Close Formula Management' : 'Formula Management'}
           </button>}
-          {printCatalogue && (
-            <button type="button" className="secondary" onClick={printCatalogue}>
-              Print test availability / Save PDF
-            </button>
-          )}
+          <button type="button" className="secondary" onClick={handlePrintCatalogue} disabled={printLoading}>
+            {printLoading ? 'Loading print preview…' : 'Print test availability / Save PDF'}
+          </button>
         </div>
       </header>
 
@@ -249,6 +277,7 @@ export default function TestCatalogue() {
       {canManageFormulas && showFormulas && <FormulaManagement initialId={formulaId} />}
 
       {notice && <div className="catalogue-notice-banner">{notice}</div>}
+      {printError && <div className="catalogue-notice-banner" role="alert">{printError}</div>}
 
       {/* Dynamic Route View Switching (Phases 3, 4, 5, 6) */}
       {route.mode === 'list' && (

@@ -24,9 +24,9 @@ const handleResponse = async (res) => {
 
 export const session = createAuthSession(API_BASE, handleResponse);
 
-async function request(path, method = 'GET', body, signal) {
+async function request(path, method = 'GET', body, signal, cache) {
   return handleResponse(await session.request(API_BASE + path, {
-    method, headers: getAuthHeaders(), signal,
+    method, headers: getAuthHeaders(), signal, cache,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }));
 }
@@ -356,13 +356,13 @@ const backendApi = {
   },
   // Nested Test Catalogue API
   getCatalogueCategories(signal) {
-    return request('/test-catalogue/categories', 'GET', undefined, signal);
+    return request('/test-catalogue/categories', 'GET', undefined, signal, 'no-store');
   },
 
   getCatalogueTests(category = 'All', params = {}, signal) {
     const query = new URLSearchParams(params).toString();
     const cat = encodeURIComponent(category || 'All');
-    return request(`/test-catalogue/categories/${cat}/tests?${query}`, 'GET', undefined, signal);
+    return request(`/test-catalogue/categories/${cat}/tests?${query}`, 'GET', undefined, signal, 'no-store');
   },
 
   getCatalogueTest(testId, signal) {
